@@ -1,0 +1,54 @@
+"""Exercise the PowerShell launcher with a local CLI stand-in."""
+
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@unittest.skipUnless(shutil.which("pwsh"), "requires PowerShell 7")
+class LauncherTests(unittest.TestCase):
+    def test_environment_arguments_and_exit_code(self):
+        keys = (ROOT / "src/credential-env.txt").read_text().splitlines()
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = Path(tmp)
+            env = dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"])
+            env.update(dict.fromkeys(keys, "dummy"))
+            env["RBX_TEST_SETTING"] = "keep"
+            if os.name == "nt":
+                shutil.copyfile(os.environ["ComSpec"], cwd / "rbx-headless.exe")
+                (cwd / "probe.cmd").write_text(
+                    "@echo off\n"
+                    + "".join(f"if defined {key} exit /b 1\n" for key in keys)
+                    + 'if not "%RBX_TEST_SETTING%"=="keep" exit /b 2\n'
+                    + 'if not "%~1"=="two words" exit /b 3\nexit /b 37\n'
+                )
+                args = ["/d", "/c", "probe.cmd"]
+            else:
+                probe = cwd / "rbx-headless"
+                probe.write_text(
+                    "#!/bin/sh\n"
+                    + "".join(f'test -z "${{{key}+x}}" || exit 1\n' for key in keys)
+                    + 'test "$RBX_TEST_SETTING" = keep || exit 2\n'
+                    + 'test "$1" = "two words" || exit 3\nexit 37\n'
+                )
+                probe.chmod(0o700)
+                args = []
+            result = subprocess.run(
+                [
+                    "pwsh",
+                    "-NoProfile",
+                    "-File",
+                    ROOT / "run-local.ps1",
+                    *args,
+                    "two words",
+                ],
+                cwd=cwd,
+                env=env,
+                timeout=20,
+            )
+            self.assertEqual(result.returncode, 37)

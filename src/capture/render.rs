@@ -5,7 +5,7 @@ use glam::{Mat3, Vec3, vec3};
 use std::{
     io::Write,
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
 };
 const W: usize = 1280;
 const H: usize = 720;
@@ -20,7 +20,7 @@ pub(super) struct Movie {
 
 impl Movie {
     pub(super) fn new(path: &Path, fps: u32, yaw: Option<f32>) -> Result<Self> {
-        let child = Command::new("ffmpeg")
+        let child = crate::supervisor::command("ffmpeg")
             .args([
                 "-nostdin",
                 "-hide_banner",

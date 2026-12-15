@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Filter Roblox and GitHub credentials from child processes and add an optional PowerShell 7 launcher for the CLI.
 - Remove the upstream update check and installation workflow from the agent skill. Existing copies need manual replacement.
 
 ## 0.6.1 · Navigation

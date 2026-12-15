@@ -22,6 +22,18 @@ rbx-headless --empty --clients 4 -e "assert(#game.Players:GetPlayers() == 4)"
 
 A successful smoke test ends with `1/1 passed`. The binary embeds Luau and the [Lune Roblox data model](https://github.com/lune-org/lune). No Roblox login or Studio installation is required.
 
+### Credentials
+
+The CLI removes the six [listed Roblox and GitHub variables](src/credential-env.txt) from workers, Rojo, Studio, FFmpeg and capture helpers. Other variables remain available for tool discovery and project settings.
+
+To exclude those variables from the CLI itself, run the optional PowerShell 7 launcher from a trusted checkout with the CLI installed on PATH. You can call the script by absolute path from your game directory.
+
+```powershell
+.\run-local.ps1 --empty --clients 4 examples/multiplayer.test.luau
+```
+
+This leaves your shell unchanged. Other secrets, files and signed-in sessions remain accessible to native programs. Only run trusted code.
+
 ### Play a saved place
 
 Save a local copy from Studio. In its folder, run this command against a trusted game.

@@ -53,7 +53,7 @@ mod platform {
     use std::{
         fs,
         path::Path,
-        process::{Child, Command, Stdio},
+        process::{Child, Stdio},
         time::Duration,
     };
 
@@ -105,7 +105,7 @@ mod platform {
             }
         );
         supervisor::execute(
-            Command::new("/usr/bin/xcrun")
+            supervisor::command("/usr/bin/xcrun")
                 .args(["swiftc", "-target", &target, "-O"])
                 .arg(src)
                 .arg("-o")
@@ -113,7 +113,10 @@ mod platform {
             Duration::from_secs(120),
         )
         .context("Building ScreenCaptureKit helper with Xcode Command Line Tools")?;
-        supervisor::execute(Command::new(&helper).arg("check"), Duration::from_secs(10))?;
+        supervisor::execute(
+            supervisor::command(&helper).arg("check"),
+            Duration::from_secs(10),
+        )?;
         Ok(helper)
     }
 
@@ -143,14 +146,14 @@ mod platform {
             .tempdir_in(parent)?;
         let movie = out.path().join("recording.mp4");
         supervisor::execute(
-            Command::new("ffmpeg").arg("-version"),
+            supervisor::command("ffmpeg").arg("-version"),
             Duration::from_secs(10),
         )?;
         #[cfg(target_os = "macos")]
         let helper = compile(root)?;
         #[cfg(windows)]
         rbx_window_capture::check()?;
-        let mut cmd = Command::new(exe);
+        let mut cmd = supervisor::command(exe);
         #[cfg(target_os = "macos")]
         cmd.arg("--background");
         let mut studio = Studio(
@@ -172,7 +175,7 @@ mod platform {
         {
             let raw = root.join("capture.mov");
             let report = supervisor::execute(
-                Command::new(helper)
+                supervisor::command(helper)
                     .arg(pid.to_string())
                     .arg(opts.seconds.to_string())
                     .arg(opts.delay.to_string())
@@ -191,7 +194,7 @@ mod platform {
             );
             drop(studio);
             supervisor::execute(
-                Command::new("ffmpeg")
+                supervisor::command("ffmpeg")
                     .args(["-nostdin", "-v", "error", "-n", "-i"])
                     .arg(raw)
                     .args([
@@ -220,7 +223,15 @@ mod platform {
         }
         #[cfg(windows)]
         {
-            rbx_window_capture::record(pid, &movie, opts.seconds, opts.delay, args.fps, timeout)?;
+            rbx_window_capture::record(
+                pid,
+                &movie,
+                opts.seconds,
+                opts.delay,
+                args.fps,
+                timeout,
+                supervisor::command("ffmpeg"),
+            )?;
             ensure!(
                 studio.0.try_wait()?.is_none(),
                 "Studio exited during recording"
