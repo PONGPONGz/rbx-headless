@@ -1,6 +1,6 @@
 ![rbx-headless by Intelfy](docs/banner.svg)
 
-**[v0.6.1](CHANGELOG.md)** · [CI runs](https://github.com/Intelfy-Co/rbx-headless/actions/workflows/ci.yml) · [MIT](LICENSE)
+**[v0.6.1](CHANGELOG.md)** · [CI runs](https://github.com/PONGPONGz/rbx-headless/actions/workflows/ci.yml) · [MIT](LICENSE)
 
 **Run Roblox Luau tests from your terminal without opening Studio.** Test a purchase from 100 simulated clients, force a save to fail, or let a coding agent inspect a running session. Each test gets a fresh process, Luau VM, and in-memory DataStore.
 
@@ -10,10 +10,10 @@
 
 Install [stable Rust](https://rustup.rs/) and a C++ toolchain. On macOS use Xcode Command Line Tools, on Ubuntu use `build-essential`, and on Windows use Visual Studio Build Tools with the C++ workload.
 
-Clone the repository with Git. If you have a checkout already, start at the Cargo command from its root.
+Clone the repository with Git. If you already have a checkout, verify that it points to this fork before installing.
 
 ```sh
-git clone https://github.com/Intelfy-Co/rbx-headless.git
+git clone https://github.com/PONGPONGz/rbx-headless.git
 cd rbx-headless
 cargo install --locked --path .
 rbx-headless --version
@@ -119,7 +119,9 @@ rbx-headless --empty --capture render examples/conveyor.test.luau
 
 ## For coding agents
 
-The [rbx-headless skill](skills/rbx-headless/SKILL.md) keeps capture off unless requested. Copy `skills/rbx-headless` to `~/.codex/skills/rbx-headless` or `$HOME\.codex\skills\rbx-headless` in PowerShell. Start a fresh chat and use `$rbx-headless`. With Python 3.9+ and authenticated GitHub CLI access, the skill checks the main branch once per task and asks before installing changes. Offline tests continue without the check. The CLI itself never checks for updates.
+The [rbx-headless skill](skills/rbx-headless/SKILL.md) keeps capture off unless requested. Copy `skills/rbx-headless` to `~/.codex/skills/rbx-headless` or `$HOME\.codex\skills\rbx-headless` in PowerShell. Start a fresh chat and use `$rbx-headless`. The skill uses the installed CLI and skips update checks. It requires no GitHub login.
+
+If you copied an older skill, replace its entire folder with the version from this fork and restart your chat. A copied skill keeps its old instructions until you replace it.
 
 For persistent sessions, [set_capture](docs/mcp.md#record-a-session) can switch between off, replay and render.
 
