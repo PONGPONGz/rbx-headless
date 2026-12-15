@@ -9,6 +9,15 @@ use std::{
 };
 use wait_timeout::ChildExt;
 
+// Keep tool discovery and platform settings without forwarding publishing credentials.
+pub fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    let mut child = Command::new(program);
+    for name in include_str!("credential-env.txt").lines() {
+        child.env_remove(name);
+    }
+    child
+}
+
 // Kernel locks release on exit. Never unlink a slot while another agent may own it.
 pub fn acquire() -> Result<File> {
     let dir = env::temp_dir().join("rbx-headless-slots");

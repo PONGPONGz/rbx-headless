@@ -10,7 +10,7 @@ use anyhow::{Context, Result, ensure};
 use clap::Parser;
 use serde_json::json;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 use std::{env, fs, thread};
@@ -230,7 +230,7 @@ fn prepare(args: &Args, temp: &Path) -> Result<Option<PathBuf>> {
         Some("rbxl" | "rbxlx") => Ok(Some(project.into())),
         Some("json") => {
             let place = temp.join("snapshot.rbxl");
-            let mut rojo = Command::new("rojo");
+            let mut rojo = supervisor::command("rojo");
             let build = rojo.arg("build").arg(project).arg("-o").arg(&place);
             supervisor::execute(build, Duration::from_secs(120))
                 .context("Building project with Rojo")?;
@@ -282,7 +282,7 @@ fn run(args: &Args) -> Result<bool> {
             let file = &files[i % files.len()];
             let seed = args.seed.wrapping_add((i / files.len()) as u32);
             let name = file.display().to_string();
-            let mut command = Command::new(&exe);
+            let mut command = supervisor::command(&exe);
             let recording = if args.capture != capture::Mode::Off {
                 match capture::Job::new(args.capture, dir) {
                     Ok(job) => {

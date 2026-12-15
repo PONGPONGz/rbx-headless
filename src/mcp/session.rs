@@ -7,7 +7,7 @@ use std::{
     env, fs,
     io::{BufRead, BufReader, Write},
     path::PathBuf,
-    process::{Child, ChildStdin, Command, Stdio},
+    process::{Child, ChildStdin, Stdio},
     sync::{
         Arc,
         mpsc::{self, Receiver},
@@ -30,7 +30,7 @@ impl Drop for Worker {
 }
 impl Worker {
     fn launch(session: &Session) -> Result<Self> {
-        let mut cmd = Command::new(env::current_exe()?);
+        let mut cmd = supervisor::command(env::current_exe()?);
         cmd.arg("--session-worker")
             .arg("--fps")
             .arg(session.fps.to_string())

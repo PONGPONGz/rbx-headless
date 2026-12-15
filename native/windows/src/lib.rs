@@ -204,6 +204,7 @@ pub fn record(
     delay: u32,
     fps: u32,
     timeout: Duration,
+    mut ffmpeg: Command,
 ) -> Result<()> {
     let device = device()?;
     let deadline = Instant::now() + timeout;
@@ -238,7 +239,7 @@ pub fn record(
         }
     };
     let size = format!("{}x{}", stream.size.Width, stream.size.Height);
-    let mut encoder = Command::new("ffmpeg")
+    let mut encoder = ffmpeg
         .args([
             "-nostdin",
             "-n",

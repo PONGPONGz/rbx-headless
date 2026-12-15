@@ -687,3 +687,38 @@ fn play_clock_warmup_is_explicit_and_reported() {
     assert_eq!(report["results"][0]["simulation"]["warmup"], 3);
     assert_eq!(report["results"][0]["simulation"]["time"], 4);
 }
+
+#[cfg(unix)]
+#[test]
+fn rojo_gets_project_settings_without_credentials() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let rojo = dir.path().join("rojo");
+    fs::write(
+        &rojo,
+        r#"#!/bin/sh
+test "$RBX_TEST_SETTING" = keep || exit 1
+test -z "${ROBLOX_OPENCLOUD_KEY+x}${GH_TOKEN+x}${GITHUB_TOKEN+x}" || exit 2
+test -z "${ROBLOX_PUBLISH_KEY+x}${GH_ENTERPRISE_TOKEN+x}${GITHUB_ENTERPRISE_TOKEN+x}" || exit 2
+echo clean > checked
+exit 3
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&rojo, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(dir.path().join("default.project.json"), "{}").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_rbx-headless"))
+        .current_dir(dir.path())
+        .env("PATH", dir.path())
+        .env("RBX_TEST_SETTING", "keep")
+        .env("ROBLOX_OPENCLOUD_KEY", "dummy")
+        .env("ROBLOX_PUBLISH_KEY", "dummy")
+        .env("GH_ENTERPRISE_TOKEN", "dummy")
+        .env("GITHUB_ENTERPRISE_TOKEN", "dummy")
+        .env("GH_TOKEN", "dummy")
+        .env("GITHUB_TOKEN", "dummy")
+        .arg("--check")
+        .output()
+        .unwrap();
+    assert!(dir.path().join("checked").exists(), "{output:?}");
+}
