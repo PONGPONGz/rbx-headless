@@ -1,17 +1,11 @@
 ---
 name: rbx-headless
-description: Run Roblox Luau tests in parallel without Studio, record scene replays, or explicitly capture actual Roblox Studio gameplay on Windows and macOS. Use for rbx-headless tests, recording, playback and updates.
+description: Run Roblox Luau tests in parallel without Studio, record scene replays, or explicitly capture actual Roblox Studio gameplay on Windows and macOS. Use for rbx-headless tests, recording and playback.
 ---
 
 # Roblox tests and recording
 
-## Check for updates
-
-Once at the start of a task, run `python3 -B scripts/check_updates.py` relative to this skill folder (Windows `py -3 -B scripts/check_updates.py`). Skip for offline requests. The script reads the GitHub repository via gh and compares the installed binary version and skill files. Do not repeat the check per test or worker.
-
-- For `approval-required`, show the installed and available versions, whether the skill differs, and the GitHub revision. Ask “Would you like me to install this update?” Wait for an explicit yes before fetching into a checkout, building, installing or changing any files for the update. If declined or unanswered, use the installed version where possible. Do not ask repeatedly in the same task.
-- Only after approval follow [installation steps](references/update.md) for that exact commit. A request to run tests or record a video never authorizes updates.
-- For `current` proceed quietly. For `local-newer` keep the newer version. If Python, gh or GitHub access is unavailable, disclose that the check was skipped and continue locally. Never block an otherwise runnable test on an update.
+Use the locally installed `rbx-headless` executable. Do not check for updates, fetch code or install tools as part of this skill. If the executable is missing, report that and stop.
 
 ## Choose the mode
 
@@ -32,7 +26,7 @@ For a trusted game start with `rbx-headless --version`, then `rbx-headless --pla
 
 Review every result's log and simulation fields scripts, clientScripts, warnings, waiting, limits, missingAssets, messages and physics. A startup pass alone does not verify gameplay. Run project assertions with `rbx-headless --play -p . --players 2 --json tests/headless` when they expect automatic startup. Preserve manual startup tests without --play. Use --strict to reject recorded limitations, pending child waits and warnings. Report missing capabilities and game errors separately. Use --assets DIR only for trusted local models named by asset ID. For large projects lower --jobs and consider --heap-mib. Never change game code merely to produce a passing smoke test.
 
-For MCP launch `rbx-headless mcp -p /absolute/path/to/project`. Call start_server with `{"play":true,"players":2,"seconds":10}`. Inspect the returned session, test outcomes and stop the session. For pre-start fixtures call start_server with zero players, execute_luau for fixtures, then play_session with the session ID and intended player count. Preserve the explicit update approval rule for release users.
+For MCP launch `rbx-headless mcp -p /absolute/path/to/project`. Call start_server with `{"play":true,"players":2,"seconds":10}`. Inspect the returned session, test outcomes and stop the session. For pre-start fixtures call start_server with zero players, execute_luau for fixtures, then play_session with the session ID and intended player count.
 
 ## Server development with 0.5.0 or later
 

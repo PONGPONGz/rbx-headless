@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Remove the upstream update check and installation workflow from the agent skill. Existing copies need manual replacement.
+
 ## 0.6.1 · Navigation
 
 - Track different floors in the same grid cell so agents can return over a bridge.

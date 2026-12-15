@@ -4,7 +4,7 @@ version = "0.6.1"
 edition = "2024"
 description = "Run Roblox Luau logic tests with simulated clients, DataStore faults and a local MCP server"
 license = "MIT"
-repository = "https://github.com/Intelfy-Co/rbx-headless"
+repository = "https://github.com/PONGPONGz/rbx-headless"
 readme = "README.md"
 publish = false
 
