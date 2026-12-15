@@ -26,7 +26,7 @@ For a trusted game start with `rbx-headless --version`, then `rbx-headless --pla
 
 Review every result's log and simulation fields scripts, clientScripts, warnings, waiting, limits, missingAssets, messages and physics. A startup pass alone does not verify gameplay. Run project assertions with `rbx-headless --play -p . --players 2 --json tests/headless` when they expect automatic startup. Preserve manual startup tests without --play. Use --strict to reject recorded limitations, pending child waits and warnings. Report missing capabilities and game errors separately. Use --assets DIR only for trusted local models named by asset ID. For large projects lower --jobs and consider --heap-mib. Never change game code merely to produce a passing smoke test.
 
-For MCP launch `rbx-headless mcp -p /absolute/path/to/project`. Call start_server with `{"play":true,"players":2,"seconds":10}`. Inspect the returned session, test outcomes and stop the session. For pre-start fixtures call start_server with zero players, execute_luau for fixtures, then play_session with the session ID and intended player count. Preserve the explicit update approval rule for release users.
+For MCP launch `rbx-headless mcp -p /absolute/path/to/project`. Call start_server with `{"play":true,"players":2,"seconds":10}`. Inspect the returned session, test outcomes and stop the session. For pre-start fixtures call start_server with zero players, execute_luau for fixtures, then play_session with the session ID and intended player count.
 
 ## Server development with 0.5.0 or later
 
