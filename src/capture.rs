@@ -157,6 +157,23 @@ struct Sample {
     frames: u32,
     scene: Scene,
 }
+/// A replay line. Each image gets its own, so large ones share no size limit.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Record {
+    Image { image: ImageData },
+    Sample(Box<Sample>),
+}
+
+impl ImageData {
+    fn check(&self) -> Result<()> {
+        ensure!(
+            (1..=1024).contains(&self.width) && (1..=1024).contains(&self.height),
+            "Invalid image size"
+        );
+        Ok(())
+    }
+}
 
 impl Sample {
     fn check(&self, count: u32) -> Result<()> {
@@ -220,10 +237,7 @@ impl Sample {
             );
         }
         for i in s.images.as_deref().unwrap_or_default() {
-            ensure!(
-                (1..=1024).contains(&i.width) && (1..=1024).contains(&i.height),
-                "Invalid image size"
-            );
+            i.check()?;
         }
         if let Some(p) = &s.perspective {
             ensure!(
@@ -245,19 +259,25 @@ struct Output {
     visible: bool,
 }
 impl Output {
-    fn write(&mut self, sample: Sample) -> Result<()> {
+    fn write(&mut self, mut sample: Sample) -> Result<()> {
         sample.check(self.count)?;
         self.visible |= !sample.scene.parts.is_empty() || sample.scene.billboards.is_some();
         match &mut self.sink {
             Sink::Replay(w) => {
-                let data = serde_json::to_vec(&sample)?;
-                self.bytes += data.len() as u64 + 1;
-                ensure!(
-                    (data.len() as u64) < MAX_LINE && self.bytes <= 512 * 1024 * 1024,
-                    "Replay exceeds 16 MiB per sample or 512 MiB total"
-                );
-                w.write_all(&data)?;
-                w.write_all(b"\n")?;
+                let mut records = Vec::new();
+                for image in sample.scene.images.take().unwrap_or_default() {
+                    records.push(serde_json::to_vec(&serde_json::json!({ "image": image }))?);
+                }
+                records.push(serde_json::to_vec(&sample)?);
+                for data in records {
+                    self.bytes += data.len() as u64 + 1;
+                    ensure!(
+                        (data.len() as u64) < MAX_LINE && self.bytes <= 512 * 1024 * 1024,
+                        "Replay exceeds 16 MiB per record or 512 MiB total"
+                    );
+                    w.write_all(&data)?;
+                    w.write_all(b"\n")?;
+                }
             }
             Sink::Movie(m) => m.push(&sample)?,
         }
@@ -397,10 +417,17 @@ pub fn replay(input: &Path, output: &Path, yaw: Option<f32>) -> Result<()> {
     let mut movie = render::Movie::new(&path, header.fps, yaw)?;
     let mut frames = 0;
     while let Some(record) = read()? {
-        let sample: Sample = serde_json::from_str(&record).context("Invalid replay frame")?;
-        sample.check(frames)?;
-        movie.push(&sample)?;
-        frames += sample.frames;
+        match serde_json::from_str(&record).context("Invalid replay frame")? {
+            Record::Image { image } => {
+                image.check()?;
+                movie.load(&[image])?;
+            }
+            Record::Sample(sample) => {
+                sample.check(frames)?;
+                movie.push(&sample)?;
+                frames += sample.frames;
+            }
+        }
     }
     ensure!(frames > 0, "No replay frames");
     movie.finish()?;

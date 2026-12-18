@@ -1,11 +1,14 @@
 // Byte codecs behind the simulated EncodingService. Output is capped so a
 // corrupt or hostile frame cannot exhaust a worker before its heap limit.
+use anyhow::{Context, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use mlua::{Buffer, Error, Lua, Result, Table};
-use ruzstd::decoding::StreamingDecoder;
-use std::io::Read;
+use ruzstd::decoding::{
+    BlockDecodingStrategy, FrameDecoder,
+    errors::{FrameDecoderError, ReadFrameHeaderError},
+};
 
-const MAX_OUTPUT: u64 = 64 << 20;
+const MAX_OUTPUT: usize = 64 << 20;
 
 pub fn install(lua: &Lua, host: &Table) -> Result<()> {
     host.set(
@@ -26,18 +29,41 @@ pub fn install(lua: &Lua, host: &Table) -> Result<()> {
     host.set(
         "zstdDecompress",
         lua.create_function(|lua, input: Buffer| {
-            let packed = input.to_vec();
-            let decoder = StreamingDecoder::new(packed.as_slice())
-                .map_err(|e| Error::runtime(format!("Invalid Zstd frame: {e}")))?;
-            let mut out = Vec::new();
-            decoder
-                .take(MAX_OUTPUT + 1)
-                .read_to_end(&mut out)
-                .map_err(|e| Error::runtime(format!("Invalid Zstd data: {e}")))?;
-            if out.len() as u64 > MAX_OUTPUT {
-                return Err(Error::runtime("Decompressed buffer exceeds 64 MiB"));
-            }
+            let out = unzstd(&input.to_vec())
+                .map_err(|e| Error::runtime(format!("Invalid Zstd data: {e:#}")))?;
             lua.create_buffer(out)
         })?,
     )
+}
+
+fn unzstd(mut input: &[u8]) -> anyhow::Result<Vec<u8>> {
+    ensure!(!input.is_empty(), "empty input");
+    let mut decoder = FrameDecoder::new();
+    let mut out = Vec::new();
+    while !input.is_empty() {
+        match decoder.init(&mut input) {
+            Err(FrameDecoderError::ReadFrameHeaderError(ReadFrameHeaderError::SkipFrame {
+                length,
+                ..
+            })) => {
+                input = input
+                    .get(length as usize..)
+                    .context("truncated skippable frame")?;
+                continue;
+            }
+            result => result?,
+        }
+        while !decoder.is_finished() {
+            decoder.decode_blocks(&mut input, BlockDecodingStrategy::UptoBytes(1 << 20))?;
+            decoder.collect_to_writer(&mut out)?;
+            ensure!(out.len() <= MAX_OUTPUT, "output exceeds 64 MiB");
+        }
+        if let Some(expected) = decoder.get_checksum_from_data() {
+            ensure!(
+                decoder.get_calculated_checksum() == Some(expected),
+                "checksum mismatch"
+            );
+        }
+    }
+    Ok(out)
 }

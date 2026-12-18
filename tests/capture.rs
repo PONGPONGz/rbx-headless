@@ -239,3 +239,166 @@ fn image_draws_client_sprites_decals_and_occlusion() {
         "{decal:?}"
     );
 }
+
+const DRAWING: &str = r#"
+    function solid(color, width, height)
+        local e = game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(width or 1, height or 1) })
+        local b = buffer.create(e.Size.X * e.Size.Y * 4)
+        for i = 0, buffer.len(b) - 4, 4 do buffer.writeu32(b, i, color) end
+        e:WritePixelsBuffer(Vector2.zero, e.Size, b)
+        return Content.fromObject(e)
+    end
+    function block(pos, size, color, transparency)
+        local part = Instance.new("Part")
+        part.Anchored, part.Size, part.Position = true, Vector3.new(size, size, 1), pos
+        part.Color, part.Transparency = color or Color3.new(), transparency or 0
+        part.Parent = workspace
+        return part
+    end
+    function decal(part, color)
+        local d = Instance.new("Decal")
+        d.Face, d.ColorMapContent, d.Parent = Enum.NormalId.Back, solid(color), part
+    end
+    function sprite(color, parent, adornee)
+        local gui = Instance.new("BillboardGui")
+        gui.Size = UDim2.fromScale(2, 2)
+        local label = Instance.new("ImageLabel")
+        label.BackgroundTransparency, label.Size = 1, UDim2.fromScale(1, 1)
+        label.ImageContent, label.Parent = solid(color), gui
+        gui.Adornee, gui.Parent = adornee, parent
+        return gui
+    end
+    RED, GREEN = 0xff0000ff, 0xff00ff00
+    workspace.CurrentCamera.CFrame = CFrame.new(0, 0, 12)
+    workspace.CurrentCamera.FieldOfView = 60
+"#;
+
+fn pixels(file: &str) -> Vec<u8> {
+    let out = Command::new("ffmpeg")
+        .args(["-v", "error", "-i", file, "-frames:v", "1"])
+        .args(["-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+        .output()
+        .unwrap();
+    assert_eq!(out.stdout.len(), 1280 * 720 * 3);
+    out.stdout
+}
+
+#[test]
+fn image_layers_decals_glass_and_billboards_by_distance() {
+    if Command::new("ffmpeg").arg("-version").output().is_err() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let src = format!(
+        r#"headless.client(game.Players:GetPlayers()[1], [[{DRAWING}
+            local clear = Color3.new()
+            -- A near card listed before a far one.
+            decal(block(Vector3.new(-4, 0, 5), 2, clear, 1), RED)
+            decal(block(Vector3.new(-7.08, 0, 0), 6, clear, 1), GREEN)
+            -- Blue glass in front of a red decal.
+            decal(block(Vector3.zero, 4, Color3.new(1, 1, 1)), RED)
+            block(Vector3.new(0, 0, 5), 1, Color3.new(0, 0, 1), 0.4)
+            -- A far AlwaysOnTop sprite behind a near ordinary one.
+            sprite(GREEN, block(Vector3.new(7.08, 0, 0), 1, clear, 1)).AlwaysOnTop = true
+            sprite(RED, block(Vector3.new(3.84, 0, 5.5), 1, clear, 1))
+            -- A cloned sprite, and PlayerGui sprites on a live and a removed part.
+            sprite(RED):Clone().Parent = block(Vector3.new(0, 4, 0), 1, clear, 1)
+            local gui = Instance.new("PlayerGui")
+            gui.Parent = game.Players.LocalPlayer
+            sprite(GREEN, gui, block(Vector3.new(4, -4, 0), 1, clear, 1))
+            local removed = block(Vector3.new(0, -4, 0), 1, clear, 1)
+            sprite(GREEN, gui, removed)
+            removed.Parent = nil
+            local bone = Instance.new("Bone")
+            bone.Parent = block(Vector3.new(-4, -4, 0), 1, clear, 1)
+            sprite(RED, bone)
+        ]])"#
+    );
+    let r = run(
+        tmp.path(),
+        &["--capture", "image", "--capture-player", "1", "-e", &src],
+        true,
+    );
+    let rgb = pixels(path(&r));
+    let at = |x: usize, y: usize| &rgb[(y * 1280 + x) * 3..][..3];
+    let is = |px: &[u8], k: usize| px[k] > 120 && (0..3).all(|j| j == k || px[j] < 60);
+    let mut wrong = Vec::new();
+    for (name, x, y, channel) in [
+        ("near decal", 256, 360, 0),
+        ("top sprite", 1008, 360, 1),
+        ("cloned sprite", 640, 152, 0),
+        ("PlayerGui sprite", 848, 568, 1),
+        ("bone sprite", 432, 568, 0),
+    ] {
+        if !is(at(x, y), channel) {
+            wrong.push(format!("{name}: {:?}", at(x, y)));
+        }
+    }
+    let glass = at(640, 360);
+    if !(glass[2] > glass[0] && glass[0] > 40) {
+        wrong.push(format!("glass: {glass:?}"));
+    }
+    if at(640, 568)[0] < 200 {
+        wrong.push(format!("removed adornee: {:?}", at(640, 568)));
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn capture_player_must_join_and_keeps_its_view_after_leaving() {
+    let tmp = tempfile::tempdir().unwrap();
+    let capture = ["--capture", "replay", "--capture-player"];
+    let r = run(
+        tmp.path(),
+        &[&capture[..], &["7", "-e", "workspace.Name = 'Workspace'"]].concat(),
+        false,
+    );
+    assert!(
+        r["results"][0]["log"]
+            .as_str()
+            .unwrap()
+            .contains("Capture player 7 never joined"),
+        "{r}"
+    );
+    let leaving = r#"
+        for i, p in game.Players:GetPlayers() do
+            headless.client(p, `local part = Instance.new("Part") part.Name = "View{i}" part.Parent = workspace`)
+        end
+        task.wait(0.1)
+        headless.leave(game.Players:GetPlayers()[1])
+        task.wait(0.2)
+    "#;
+    let r = run(
+        tmp.path(),
+        &[&capture[..], &["1", "--players", "2", "-e", leaving]].concat(),
+        true,
+    );
+    let text = fs::read_to_string(path(&r)).unwrap();
+    let last: Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
+    assert_eq!(last["scene"]["parts"][0]["name"], "View1");
+}
+
+#[test]
+fn replay_holds_several_large_images() {
+    let tmp = tempfile::tempdir().unwrap();
+    let src = format!(
+        r#"headless.client(game.Players:GetPlayers()[1], [[{DRAWING}
+            for i = 1, 3 do
+                local part = block(Vector3.new(i * 5 - 10, 0, 0), 2, Color3.new(), 1)
+                decal(part, RED)
+                part.Decal.ColorMapContent = solid(RED, 1024, 1024)
+            end
+        ]])"#
+    );
+    let r = run(
+        tmp.path(),
+        &["--capture", "replay", "--capture-player", "1", "-e", &src],
+        true,
+    );
+    if Command::new("ffmpeg").arg("-version").output().is_ok() {
+        play(tmp.path(), path(&r), "big.mp4", true);
+        let rgb = pixels(tmp.path().join("big.mp4").to_str().unwrap());
+        let middle = &rgb[(360 * 1280 + 640) * 3..][..3];
+        assert!(middle[0] > 120 && middle[1] < 60, "{middle:?}");
+    }
+}

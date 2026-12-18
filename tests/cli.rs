@@ -817,7 +817,7 @@ fn play_input_actions_follow_pressed_bindings_per_client() {
         task.wait()
         assert(headless.client(a, [[
             local c = game:GetService("ReplicatedStorage").Controls
-            return c.Pan:GetState() == Vector2.new(1, 1) and c.Jump:GetState() == true and c.Jump:GetAttribute("Presses") == 1
+            return (c.Pan:GetState() - Vector2.new(1, 1).Unit).Magnitude < 1e-5 and c.Jump:GetState() == true and c.Jump:GetAttribute("Presses") == 1
         ]]))
         assert(headless.client(b, [[
             local c = game:GetService("ReplicatedStorage").Controls
@@ -849,5 +849,79 @@ fn attachments_follow_their_part() {
         part.CFrame += Vector3.new(0, 10, 0)
         assert(near(point.WorldPosition, Vector3.new(5, 16, 7)))
         assert(near(point.WorldCFrame.Position, Vector3.new(5, 16, 7)))"#;
+    run(&["--empty", "-e", src], 0);
+}
+
+#[test]
+fn input_action_events_keep_tree_order_and_survive_destroying_handlers() {
+    let src = r#"local p = game.Players:GetPlayers()[1]
+        headless.client(p, [[
+            local context = Instance.new("InputContext")
+            context.Parent = workspace
+            workspace:SetAttribute("Order", "")
+            for i = 1, 8 do
+                local action, key = Instance.new("InputAction"), Instance.new("InputBinding")
+                key.KeyCode, key.Parent, action.Parent = Enum.KeyCode.E, action, context
+                action.Pressed:Connect(function()
+                    workspace:SetAttribute("Order", workspace:GetAttribute("Order") .. i)
+                    local fired = #workspace:GetAttribute("Order")
+                    if fired == 6 then action:Destroy() end
+                    if fired == 7 then context:Destroy() end
+                end)
+            end
+        ]])
+        headless.key(p, Enum.KeyCode.E, true)
+        task.wait()
+        local order = headless.client(p, 'return workspace:GetAttribute("Order")')
+        assert(order == "1234567" or order == "8765432", order)"#;
+    run(&["--empty", "-e", src], 0);
+}
+
+#[test]
+fn image_content_follows_clones_aliases_and_destroy() {
+    let src = r#"local assets = game:GetService("AssetService")
+        local image = assets:CreateEditableImage({ Size = Vector2.one })
+        local part, label = Instance.new("Part"), Instance.new("ImageLabel")
+        label.ImageContent = Content.fromObject(image)
+        label.Parent = part
+        assert(label:Clone().ImageContent.Object == image)
+        assert(part:Clone().ImageLabel.ImageContent.Object == image)
+        label.Image = "rbxassetid://5"
+        assert(label.ImageContent.Uri == "rbxassetid://5")
+        for _ = 1, 100 do
+            assets:CreateEditableImage({ Size = Vector2.new(1024, 1024) }):Destroy()
+        end"#;
+    run(&["--empty", "-e", src], 0);
+}
+
+#[test]
+fn audio_keeps_playing_without_luau_references() {
+    let src = r#"do
+            local music = Instance.new("AudioPlayer")
+            music.Name, music.Parent = "Music", workspace
+            music:Play()
+        end
+        for _ = 1, 50 do
+            buffer.create(1048576)
+            task.wait()
+        end
+        assert(workspace.Music.IsPlaying)"#;
+    run(&["--empty", "-e", src], 0);
+}
+
+#[test]
+fn zstd_reads_every_frame_and_rejects_corrupt_data() {
+    let src = r#"local encoding = game:GetService("EncodingService")
+        local function unpack(text)
+            return buffer.tostring(encoding:DecompressBuffer(
+                encoding:Base64Decode(buffer.fromstring(text)), Enum.CompressionAlgorithm.Zstd))
+        end
+        assert(unpack("KLUv/SAGMQAAU0VDT05EKLUv/SAGMQAAU0VDT05E") == "SECONDSECOND")
+        assert(unpack("UCpNGAIAAAAJCSi1L/0gBjEAAFNFQ09ORA==") == "SECOND")
+        local body = "KLUv/WRsAT0CAGhoZWxsbyB3b3JsZCwgJyDw5Qd4cIAHB3hwgAcHePAADw7w4AAPDvDgAA8O6MEBHhzgwQEeHODBAR48wIMDPLADKj0AvPQFE4DG"
+        for name, bad in { checksum = body .. "AQ==", truncated = string.sub(body, 1, 104), junk = "KLUv/SAGMQAAU0VDT05EanVua2p1bms=", empty = "" } do
+            assert(not pcall(unpack, bad), name)
+        end
+        assert(#unpack(body .. "/g==") == 620)"#;
     run(&["--empty", "-e", src], 0);
 }

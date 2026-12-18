@@ -210,14 +210,14 @@ return function(host, env, heartbeat, signal)
 	method("Sound", "Resume", function(s)
 		s.Playing = true
 	end)
-	local audioPlaying = setmetatable({}, { __mode = "k" })
+	-- Strong keys: a playing instance in the tree may have no Luau references.
+	local audioPlaying = {}
 	method("AudioPlayer", "Play", function(player)
 		audioPlaying[player] = true
 	end)
 	method("AudioPlayer", "Stop", function(player)
 		audioPlaying[player] = nil
 	end)
-	host.audioPlaying = audioPlaying
 	method("ReplicatedFirst", "RemoveDefaultLoadingScreen", function(self)
 		self:SetAttribute("LoadingScreenRemoved", true)
 	end)
@@ -281,16 +281,36 @@ return function(host, env, heartbeat, signal)
 	-- Lune forgets which object a stored Content refers to, so keep the original.
 	-- Strong keys: an instance in the tree may have no Luau references.
 	local contentRefs = {}
+	local images = {}
+	-- Older property names that write the same value as a Content property.
+	local contentNames =
+		{ Image = "ImageContent", Texture = "ColorMapContent", TextureContent = "ColorMapContent", ColorMap = "ColorMapContent" }
+	function host.cloned(original, copy)
+		if next(contentRefs) == nil then
+			return
+		end
+		contentRefs[copy] = contentRefs[original] and table.clone(contentRefs[original])
+		local copies = copy:GetDescendants()
+		for i, child in original:GetDescendants() do
+			if contentRefs[child] then
+				contentRefs[copies[i]] = table.clone(contentRefs[child])
+			end
+		end
+	end
+	function host.forget(o)
+		contentRefs[o], images[o], audioPlaying[o] = nil, nil, nil
+	end
 	function host.deviceWrite(o, k, v)
+		local name = contentNames[k] or k
 		if contentRefs[o] then
-			contentRefs[o][k] = nil
+			contentRefs[o][name] = nil
 		end
 		if typeof(v) == "Content" and v.SourceType == Enum.ContentSourceType.Object then
 			contentRefs[o] = contentRefs[o] or {}
-			contentRefs[o][k] = v
+			contentRefs[o][name] = v
 			return true
 		end
-		if (k == "WorldPosition" or k == "WorldCFrame" or k == "Position") and o.ClassName == "Attachment" then
+		if (k == "WorldPosition" or k == "WorldCFrame" or k == "Position") and o:IsA("Attachment") then
 			local base, current = attachmentBase(o), attachmentLocal(o)
 			if k == "Position" then
 				o.CFrame = CFrame.new(v) * current.Rotation
@@ -317,11 +337,11 @@ return function(host, env, heartbeat, signal)
 		end
 	end
 	function host.default(obj, k)
-		local ref = contentRefs[obj] and contentRefs[obj][k]
+		local ref = contentRefs[obj] and contentRefs[obj][if k == "TextureContent" then "ColorMapContent" else k]
 		if ref then
 			return ref
 		end
-		if (k == "WorldPosition" or k == "WorldCFrame" or k == "Position") and obj.ClassName == "Attachment" then
+		if (k == "WorldPosition" or k == "WorldCFrame" or k == "Position") and obj:IsA("Attachment") then
 			local current = attachmentLocal(obj)
 			if k == "Position" then
 				return current.Position
@@ -352,7 +372,7 @@ return function(host, env, heartbeat, signal)
 			return seconds or 0
 		end
 		if k == "IsPlaying" and obj.ClassName == "AudioPlayer" then
-			return host.audioPlaying[obj] == true
+			return audioPlaying[obj] == true
 		end
 		if k == "IsPlaying" and obj.ClassName == "Sound" then
 			return obj.Playing
@@ -519,8 +539,12 @@ return function(host, env, heartbeat, signal)
 				if binding:IsA("InputBinding") then
 					local scale = binding.Scale
 					held += on(binding.KeyCode) * scale
-					x += (on(binding.Right) - on(binding.Left)) * scale
-					y += (on(binding.Up) - on(binding.Down)) * scale
+					local move = Vector2.new(on(binding.Right) - on(binding.Left), on(binding.Up) - on(binding.Down))
+					if binding.ClampMagnitudeToOne and move.Magnitude > 1 then
+						move = move.Unit
+					end
+					x += move.X * scale
+					y += move.Y * scale
 				end
 			end
 		end
@@ -550,20 +574,27 @@ return function(host, env, heartbeat, signal)
 			if action:IsA("InputAction") then
 				local ok, state = pcall(actionState, action)
 				if ok then
-					before[action] = state
+					table.insert(before, { action = action, state = state })
 				end
 			end
 		end
 		pressed[input] = pressed[input] or {}
 		pressed[input][key] = down
 		host.onClient(player, function()
-			for action, old in before do
+			for _, entry in before do
+				local action = entry.action
+				-- A handler may have removed this action or a later one.
+				if not action.Parent then
+					continue
+				end
 				local state = actionState(action)
-				if stateKey(state) ~= stateKey(old) then
+				if stateKey(state) ~= stateKey(entry.state) then
 					if action.Type == Enum.InputActionType.Bool then
 						(if state then action.Pressed else action.Released):fire()
 					end
-					action.StateChanged:fire(state)
+					if action.Parent then
+						action.StateChanged:fire(state)
+					end
 				end
 			end
 		end)
@@ -672,7 +703,6 @@ return function(host, env, heartbeat, signal)
 		end
 		return host.zstdDecompress(input)
 	end)
-	local images = {}
 	local function extent(v, name, low, high)
 		if typeof(v) ~= "Vector2" or v.X % 1 ~= 0 or v.Y % 1 ~= 0 or v.X < low or v.Y < low or v.X > high or v.Y > high then
 			error(`{name} must be a Vector2 of whole numbers from {low} to {high}`, 3)
@@ -712,9 +742,6 @@ return function(host, env, heartbeat, signal)
 			buffer.copy(out, row * w * 4, state.pixels, ((y + row) * state.width + x) * 4, w * 4)
 		end
 		return out
-	end)
-	method("EditableImage", "Destroy", function(image)
-		images[image] = nil
 	end)
 	host.images = images
 end

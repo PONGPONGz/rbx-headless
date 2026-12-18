@@ -121,9 +121,12 @@ return function(host, emit, fps, still)
 			paint(gui, box, items, images)
 		end
 	end
-	local function anchorOf(gui)
+	local function anchorOf(gui, world)
 		local adornee = gui.Adornee or gui.Parent
-		if not adornee then
+		local ok, present = pcall(function()
+			return adornee:IsDescendantOf(world)
+		end)
+		if not (ok and present) then
 			return nil
 		end
 		if adornee:IsA("Attachment") then
@@ -136,11 +139,11 @@ return function(host, emit, fps, still)
 		end
 		return nil
 	end
-	local function billboard(gui, images)
+	local function billboard(gui, world, images)
 		if not gui.Enabled then
 			return nil
 		end
-		local anchor = anchorOf(gui)
+		local anchor = anchorOf(gui, world)
 		if not anchor then
 			return nil
 		end
@@ -158,15 +161,15 @@ return function(host, emit, fps, still)
 			items = items,
 		}
 	end
-	local function snapshot()
-		local root, player = host.captureTarget()
+	local function snapshot(final)
+		local root, isClient = host.captureTarget(final)
 		local world = root:GetService("Workspace")
 		local parts, boards, images = {}, {}, {}
 		local function scan(container)
 			for _, gui in container:GetDescendants() do
 				if gui:IsA("BillboardGui") then
 					assert(#boards < 10000, "Capture exceeds 10000 billboards")
-					table.insert(boards, billboard(gui, images))
+					table.insert(boards, billboard(gui, world, images))
 				end
 			end
 		end
@@ -208,13 +211,14 @@ return function(host, emit, fps, still)
 			})
 		end
 		scan(world)
+		local player = isClient and root:GetService("Players").LocalPlayer
 		local gui = player and player:FindFirstChildOfClass("PlayerGui")
 		if gui then
 			scan(gui)
 		end
 		local view, players, messages, datastore = host.view()
 		local center = view and view.center
-		local camera = player and world.CurrentCamera
+		local camera = isClient and world.CurrentCamera
 		return {
 			parts = parts,
 			billboards = if #boards > 0 then boards else nil,
@@ -242,6 +246,6 @@ return function(host, emit, fps, still)
 	return function()
 		host.setSampler(nil)
 		-- Preserve the final pose even for zero-duration checks and assertions.
-		emit(snapshot(), 1)
+		emit(snapshot(true), 1)
 	end
 end

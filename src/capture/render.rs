@@ -16,6 +16,8 @@ const H: usize = 720;
 const NEAR: f32 = 0.05;
 /// Lift decals off their face so they win the depth test against it.
 const DECAL_LIFT: f32 = 0.02;
+/// Blend early past this many translucent pixels, so memory stays bounded.
+const MAX_FRAGMENTS: usize = 8 << 20;
 
 struct Texture {
     width: usize,
@@ -35,12 +37,20 @@ enum Output {
     Video(Child),
     Still(PathBuf),
 }
+/// A translucent pixel, blended in depth order once solid pixels are drawn.
+struct Fragment {
+    pixel: u32,
+    depth: f32,
+    color: Vec3,
+    alpha: f32,
+}
 pub(super) struct Movie {
     output: Output,
     framing: Option<(Vec3, f32)>,
     yaw: Option<f32>,
     rgb: Vec<u8>,
     depth: Vec<f32>,
+    fragments: Vec<Fragment>,
     textures: HashMap<u32, Texture>,
 }
 
@@ -106,10 +116,11 @@ impl Movie {
             yaw,
             rgb: vec![0; W * H * 3],
             depth: vec![0.; W * H],
+            fragments: Vec::new(),
             textures: HashMap::new(),
         }
     }
-    fn load(&mut self, images: &[ImageData]) -> Result<()> {
+    pub(super) fn load(&mut self, images: &[ImageData]) -> Result<()> {
         for image in images {
             let rgba = STANDARD.decode(&image.data).context("Invalid image data")?;
             let (width, height) = (image.width as usize, image.height as usize);
@@ -142,20 +153,14 @@ impl Movie {
                 px.copy_from_slice(&[207 + t, 220 + t, 230 + t]);
             }
         }
-        // Draw transparent geometry back to front after solid geometry.
-        let mut order: Vec<_> = s.parts.iter().filter(|p| p.opacity > 0.).collect();
-        order.sort_by(|a, b| match (a.opacity < 1., b.opacity < 1.) {
-            (true, true) => cam.distance(b).total_cmp(&cam.distance(a)),
-            (x, y) => x.cmp(&y),
-        });
-        for p in order {
-            self.part(&cam, p);
-        }
         let textures = std::mem::take(&mut self.textures);
         for p in &s.parts {
-            for d in p.decals.iter().flatten() {
+            if p.opacity > 0. {
+                self.part(&cam, p);
+            }
+            for (layer, d) in p.decals.iter().flatten().enumerate() {
                 if let Some(texture) = textures.get(&d.image) {
-                    self.surface(&cam, p, d, texture);
+                    self.surface(&cam, p, d, layer, texture);
                 }
             }
         }
@@ -166,10 +171,16 @@ impl Movie {
             .map(|b| (cam.eye(b.place(&cam)), b))
             .filter(|(eye, _)| cam.visible(*eye))
             .collect();
-        boards.sort_by(|(a, _), (b, _)| b.z.total_cmp(&a.z));
-        for (eye, b) in boards {
+        // AlwaysOnTop sprites paint over the finished scene.
+        boards.sort_by(|(a, x), (b, y)| x.top.cmp(&y.top).then(b.z.total_cmp(&a.z)));
+        let top = boards.partition_point(|(_, b)| !b.top);
+        for (i, (eye, b)) in boards.into_iter().enumerate() {
+            if i == top {
+                self.blend();
+            }
             self.billboard(&cam, eye, b, &textures);
         }
+        self.blend();
         self.textures = textures;
         if let Output::Video(child) = &mut self.output {
             let pipe = child.stdin.as_mut().unwrap();
@@ -202,19 +213,17 @@ impl Movie {
             let shade = color * (0.64 + 0.47 * sun) + vec3(5., 7., 11.) * (1. - sun);
             let alpha = p.opacity.clamp(0., 1.);
             let eye = [a, b, c].map(|v| cam.eye(center + v));
-            self.triangle(cam, eye, [Vec2::ZERO; 3], true, true, &mut |_| {
-                Some((shade, alpha))
-            });
+            self.triangle(cam, eye, [Vec2::ZERO; 3], &mut |_| Some((shade, alpha)));
         });
     }
     /// Roblox face orientation is approximated for side faces.
-    fn surface(&mut self, cam: &Camera, p: &Part, d: &Surface, texture: &Texture) {
+    fn surface(&mut self, cam: &Camera, p: &Part, d: &Surface, layer: usize, texture: &Texture) {
         let Some((n, u, v)) = face(&d.face) else {
             return;
         };
         let (center, basis, rot) = frame(p);
         let normal = (rot * n).normalize_or_zero();
-        let lift = normal * DECAL_LIFT;
+        let lift = normal * (DECAL_LIFT + 0.001 * layer as f32);
         if !cam.faces(center + basis * n + lift, normal) {
             return;
         }
@@ -233,18 +242,11 @@ impl Movie {
         });
         for [i, j, k] in [[0, 1, 2], [0, 2, 3]] {
             let tri = [corners[i], corners[j], corners[k]];
-            self.triangle(
-                cam,
-                tri.map(|t| t.0),
-                tri.map(|t| t.1),
-                true,
-                false,
-                &mut |uv| {
-                    let t = texture.texel(uv.x.rem_euclid(1.) * tw, uv.y.rem_euclid(1.) * th);
-                    let alpha = t[3] / 255. * d.opacity;
-                    (alpha > 0.).then(|| (vec3(t[0], t[1], t[2]) * tint, alpha))
-                },
-            );
+            self.triangle(cam, tri.map(|t| t.0), tri.map(|t| t.1), &mut |uv| {
+                let t = texture.texel(uv.x.rem_euclid(1.) * tw, uv.y.rem_euclid(1.) * th);
+                let alpha = t[3] / 255. * d.opacity;
+                (alpha > 0.).then(|| (vec3(t[0], t[1], t[2]) * tint, alpha))
+            });
         }
     }
     fn billboard(
@@ -258,7 +260,7 @@ impl Movie {
         let stud = cam.pixels_per_stud(eye.z);
         let canvas = vec2(b.size[0] * stud + b.size[1], b.size[2] * stud + b.size[3]);
         let origin = vec2(at.x, at.y) - canvas * 0.5;
-        for item in &b.items {
+        for (layer, item) in b.items.iter().enumerate() {
             let r = item.rect;
             let pos = origin + vec2(r[0] * canvas.x + r[1], r[2] * canvas.y + r[3]);
             let size = vec2(r[4] * canvas.x + r[5], r[6] * canvas.y + r[7]);
@@ -267,10 +269,12 @@ impl Movie {
             }
             let (sin, cos) = item.rotation.to_radians().sin_cos();
             let middle = pos + size * 0.5;
+            // Later items sit a hair nearer, so they cover earlier ones.
+            let depth = at.z + at.z.abs() * 1e-6 * layer as f32;
             let corners = [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y].map(|q| {
                 let d = (q - 0.5) * size;
                 let p = middle + vec2(d.x * cos - d.y * sin, d.x * sin + d.y * cos);
-                (vec4(p.x, p.y, at.z, 1.), q)
+                (vec4(p.x, p.y, depth, 1.), q)
             });
             let tint = Vec3::from(item.color).clamp(Vec3::ZERO, Vec3::ONE);
             let texture = match item.image {
@@ -282,13 +286,9 @@ impl Movie {
             };
             for [i, j, k] in [[0, 1, 2], [0, 2, 3]] {
                 let tri = [corners[i], corners[j], corners[k]];
-                self.raster(
-                    tri.map(|t| t.0),
-                    tri.map(|t| t.1),
-                    !b.top,
-                    false,
-                    &mut |uv| sprite(item, tint, texture, uv),
-                );
+                self.raster(tri.map(|t| t.0), tri.map(|t| t.1), !b.top, &mut |uv| {
+                    sprite(item, tint, texture, uv)
+                });
             }
         }
     }
@@ -298,8 +298,6 @@ impl Movie {
         cam: &Camera,
         eye: [Vec3; 3],
         uv: [Vec2; 3],
-        test: bool,
-        write: bool,
         shade: &mut dyn FnMut(Vec2) -> Option<(Vec3, f32)>,
     ) {
         let mut poly: Vec<(Vec3, Vec2)> = Vec::with_capacity(4);
@@ -316,13 +314,7 @@ impl Movie {
         }
         for i in 1..poly.len().saturating_sub(1) {
             let tri = [poly[0], poly[i], poly[i + 1]];
-            self.raster(
-                tri.map(|t| cam.screen(t.0)),
-                tri.map(|t| t.1),
-                test,
-                write,
-                shade,
-            );
+            self.raster(tri.map(|t| cam.screen(t.0)), tri.map(|t| t.1), true, shade);
         }
     }
     /// Screen vertices hold x, y, a depth that grows toward the camera, and a
@@ -332,7 +324,6 @@ impl Movie {
         [a, b, c]: [Vec4; 3],
         uv: [Vec2; 3],
         test: bool,
-        write: bool,
         shade: &mut dyn FnMut(Vec2) -> Option<(Vec3, f32)>,
     ) {
         let min = a.min(b).min(c).floor().max(Vec4::ZERO);
@@ -366,17 +357,35 @@ impl Movie {
                         let q = bary.dot(weight);
                         let at = vec2(bary.dot(us), bary.dot(vs)) / q;
                         if let Some((color, alpha)) = shade(at) {
-                            if write && alpha >= 0.5 {
-                                self.depth[i] = z;
-                            }
-                            let px = &mut self.rgb[i * 3..][..3];
-                            for k in 0..3 {
-                                px[k] = (color[k] * alpha + px[k] as f32 * (1. - alpha)) as u8
+                            if test && alpha < 1. {
+                                self.fragments.push(Fragment {
+                                    pixel: i as u32,
+                                    depth: z,
+                                    color,
+                                    alpha,
+                                });
+                            } else {
+                                if test {
+                                    self.depth[i] = z;
+                                }
+                                mix(&mut self.rgb, i, color, alpha);
                             }
                         }
                     }
                 }
                 bary += dx;
+            }
+        }
+        if self.fragments.len() > MAX_FRAGMENTS {
+            self.blend();
+        }
+    }
+    fn blend(&mut self) {
+        self.fragments
+            .sort_by(|a, b| a.pixel.cmp(&b.pixel).then(a.depth.total_cmp(&b.depth)));
+        for f in self.fragments.drain(..) {
+            if f.depth > self.depth[f.pixel as usize] {
+                mix(&mut self.rgb, f.pixel as usize, f.color, f.alpha);
             }
         }
     }
@@ -393,22 +402,13 @@ impl Movie {
                 "1",
             ];
             let mut child = encoder(&still, "1", path)?;
-            child
-                .stdin
-                .take()
-                .context("FFmpeg closed its input")?
-                .write_all(&self.rgb)?;
-            self.output = Output::Video(child);
+            let sent = child.stdin.as_mut().unwrap().write_all(&self.rgb);
+            close(&mut child, "PNG")?;
+            return sent.context("FFmpeg stopped accepting the frame");
         }
-        let Output::Video(child) = &mut self.output else {
-            unreachable!()
-        };
-        child.stdin.take();
-        let status = child.wait()?;
-        ensure!(
-            status.success(),
-            "FFmpeg failed ({status}). Check libx264 support"
-        );
+        if let Output::Video(child) = &mut self.output {
+            close(child, "libx264")?;
+        }
         Ok(())
     }
 }
@@ -421,6 +421,21 @@ impl Drop for Movie {
     }
 }
 
+fn close(child: &mut Child, codec: &str) -> Result<()> {
+    child.stdin.take();
+    let status = child.wait()?;
+    ensure!(
+        status.success(),
+        "FFmpeg failed ({status}). Check {codec} support"
+    );
+    Ok(())
+}
+fn mix(rgb: &mut [u8], pixel: usize, color: Vec3, alpha: f32) {
+    let px = &mut rgb[pixel * 3..][..3];
+    for k in 0..3 {
+        px[k] = (color[k] * alpha + px[k] as f32 * (1. - alpha)) as u8
+    }
+}
 fn sunlight(normal: Vec3) -> f32 {
     normal.dot(vec3(-0.38, 0.84, 0.38)).max(0.)
 }
@@ -505,10 +520,9 @@ impl Camera {
             let mut lo = Vec3::splat(f32::INFINITY);
             let mut hi = -lo;
             for p in &scene.parts {
-                let t = p.transform;
-                let rot = Mat3::from_cols_array(t[3..].try_into().unwrap()).transpose();
+                let (center, _, rot) = frame(p);
                 let extent = (axes * rot).abs() * Vec3::from(p.size) * 0.5;
-                let pos = axes * Vec3::from_slice(&t);
+                let pos = axes * center;
                 lo = lo.min(pos - extent);
                 hi = hi.max(pos + extent);
             }
@@ -571,9 +585,6 @@ impl Camera {
             Self::Ortho { axes, .. } => (axes.row(0), -axes.row(1), axes.row(2)),
             Self::Perspective { rot, .. } => (rot.col(0), rot.col(1), rot.col(2)),
         }
-    }
-    fn distance(&self, p: &Part) -> f32 {
-        self.eye(Vec3::from_slice(&p.transform)).z
     }
 }
 fn mesh(shape: &str, mut tri: impl FnMut(Vec3, Vec3, Vec3)) {

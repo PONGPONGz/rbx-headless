@@ -8,18 +8,22 @@ host.clock, host.setSampler = clock, setSampler
 host.view = function()
 	return headless.camera, #players:GetPlayers(), #headless.messages, headless.datastore.stats()
 end
-host.captureTarget = function()
-	local player = headless.capturePlayer
-	if not player and host.capturePlayer then
-		player = players:GetPlayers()[host.capturePlayer]
+-- Keep the first match, so a capture stays on its player after they leave.
+local captured
+host.captureTarget = function(final)
+	local wanted = headless.capturePlayer or host.capturePlayer
+	if not wanted then
+		return game, false
 	end
-	if player and headless.clientGame then
-		local ok, world = pcall(headless.clientGame, player)
-		if ok and world then
-			return world, player
+	if not captured or captured.wanted ~= wanted then
+		local player = if type(wanted) == "number" then players:GetPlayers()[wanted] else wanted
+		if not player or player.Parent ~= players then
+			assert(not final, `Capture player {wanted} never joined`)
+			return game, false
 		end
+		captured = { wanted = wanted, world = headless.clientGame(player) }
 	end
-	return game, nil
+	return captured.world, true
 end
 game.GameId = 0
 game.PlaceId = 0

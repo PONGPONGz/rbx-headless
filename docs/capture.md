@@ -29,15 +29,15 @@ rbx-headless replay .rbx-headless/run-EXAMPLE/replay.jsonl --yaw -40 -o side.mp4
 rbx-headless -p game.rbxl --play --capture image --capture-player 1 -e "task.wait(3)"
 ```
 
-Without `--capture-player`, capture records the server Workspace. With it, or with `headless.capturePlayer = player` in a test, capture records that client's Workspace and PlayerGui and looks through its `CurrentCamera` in perspective. Setting `headless.camera` keeps the orthographic view. Both video paths need `ffmpeg` with the libx264 encoder on PATH. On macOS, `brew install ffmpeg` is one way to install it. Offline export refuses to overwrite files.
+Without `--capture-player`, capture records the server Workspace. With it, or with `headless.capturePlayer = player` in a test, capture records that client's Workspace and PlayerGui and looks through its `CurrentCamera` in perspective. Setting `headless.camera` keeps the orthographic view. The recording stays on that player after they leave, and fails if they never join. In MCP, set `headless.capturePlayer`. Both video paths need `ffmpeg` with the libx264 encoder on PATH. On macOS, `brew install ffmpeg` is one way to install it. Offline export refuses to overwrite files.
 
 ## Timing and outputs
 
 - Use `--capture-dir clips` to change the output root from `.rbx-headless`. The runner allocates a unique directory per worker run. Keep the directory out of source control. Replays can reveal private object names and layout.
 - The CLI prints the completed path. In `--json` mode read `results[i].capture.path` and `results[i].capture.mode`. A normal assertion failure still saves the last pose. Timeouts and encoder errors can leave no recording. A requested capture that fails makes that worker fail.
 - Use `--fps 30` to sample 30 times per **virtual** second. The range is 1–60. The scheduler samples the current state before advancing time. It adds one final frame on completion, so a four-second test at 30 fps gives 121 frames. A zero-duration test has one frame. Use `task.wait()` or `--duration` to let scheduled work progress.
-- Rendering counts toward the default 15-second worker timeout. Use `--timeout 120` for longer clips, or capture a replay and render later. Start with one worker for large scenes. Limits per recording are 36,000 frames, 10,000 visible parts and 512 MiB of replay data with at most 16 MiB per record.
-- The first JSON line gives the format, frame rate and seed. Each subsequent line contains a scene and the number of frames to hold it. Scenes include virtual time, player and message counts, DataStore counters, camera settings and visible parts with local IDs, names, shapes, transforms, dimensions, opacity and color. A scene recording cannot restore executable state. Use MCP snapshots for that.
+- Rendering counts toward the default 15-second worker timeout. Use `--timeout 120` for longer clips, or capture a replay and render later. Start with one worker for large scenes. Limits per recording are 36,000 frames, 10,000 visible parts and 512 MiB of replay data with at most 16 MiB per record. Each new or changed image is stored uncompressed in its own record, so use render for scenes that redraw large images every frame.
+- The first JSON line gives the format, frame rate and seed. Each subsequent line contains either an image or a scene and the number of frames to hold it. Scenes include virtual time, player and message counts, DataStore counters, camera settings and visible parts with local IDs, names, shapes, transforms, dimensions, opacity and color. A scene recording cannot restore executable state. Use MCP snapshots for that.
 
 ## Frame the scene
 
