@@ -68,8 +68,10 @@ return function(host, env, heartbeat, signal)
 				"WindowFocusReleased",
 			},
 			MarketplaceService = { "PromptProductPurchaseFinished", "PromptPurchaseFinished" },
+			GuiService = { "MenuOpened", "MenuClosed" },
 			Players = { "PlayerChatted" },
 			Sound = { "Ended", "Loaded", "Played", "Stopped" },
+			AudioPlayer = { "Ended", "Looped" },
 		}
 	do
 		for _, key in names do
@@ -208,6 +210,14 @@ return function(host, env, heartbeat, signal)
 	method("Sound", "Resume", function(s)
 		s.Playing = true
 	end)
+	local audioPlaying = setmetatable({}, { __mode = "k" })
+	method("AudioPlayer", "Play", function(player)
+		audioPlaying[player] = true
+	end)
+	method("AudioPlayer", "Stop", function(player)
+		audioPlaying[player] = nil
+	end)
+	host.audioPlaying = audioPlaying
 	method("ReplicatedFirst", "RemoveDefaultLoadingScreen", function(self)
 		self:SetAttribute("LoadingScreenRemoved", true)
 	end)
@@ -296,6 +306,9 @@ return function(host, env, heartbeat, signal)
 				host.limit("missingSoundLength")
 			end
 			return seconds or 0
+		end
+		if k == "IsPlaying" and obj.ClassName == "AudioPlayer" then
+			return host.audioPlaying[obj] == true
 		end
 		if k == "IsPlaying" and obj.ClassName == "Sound" then
 			return obj.Playing
@@ -447,11 +460,69 @@ return function(host, env, heartbeat, signal)
 			actions[s][name] = nil
 		end
 	end)
+	local function actionState(action)
+		local kind = action.Type
+		local held = 0
+		local x, y = 0, 0
+		local world = action:FindFirstAncestorOfClass("DataModel")
+		local context = action.Parent
+		if world and action.Enabled and context and context:IsA("InputContext") and context.Enabled then
+			local keys = pressed[world:GetService("UserInputService")] or {}
+			local function on(key)
+				return if key ~= Enum.KeyCode.None and keys[key] then 1 else 0
+			end
+			for _, binding in action:GetChildren() do
+				if binding:IsA("InputBinding") then
+					local scale = binding.Scale
+					held += on(binding.KeyCode) * scale
+					x += (on(binding.Right) - on(binding.Left)) * scale
+					y += (on(binding.Up) - on(binding.Down)) * scale
+				end
+			end
+		end
+		if kind == Enum.InputActionType.Bool then
+			return held ~= 0
+		elseif kind == Enum.InputActionType.Direction1D then
+			return math.clamp(held + y, -1, 1)
+		elseif kind == Enum.InputActionType.Direction2D then
+			return Vector2.new(x, y)
+		end
+		error(`{kind} is not simulated`, 3)
+	end
+	method("InputAction", "GetState", actionState)
+	for _, key in { "Pressed", "Released", "StateChanged" } do
+		property("InputAction", key, function(action)
+			return host.event(action, key)
+		end)
+	end
+	local function stateKey(v)
+		return if typeof(v) == "Vector2" then `{v.X},{v.Y}` else tostring(v)
+	end
 	function headless.key(player, key, down)
 		local world = headless.clientGame(player)
 		local input = world:GetService("UserInputService")
+		local before = {}
+		for _, action in world:GetDescendants() do
+			if action:IsA("InputAction") then
+				local ok, state = pcall(actionState, action)
+				if ok then
+					before[action] = state
+				end
+			end
+		end
 		pressed[input] = pressed[input] or {}
 		pressed[input][key] = down
+		host.onClient(player, function()
+			for action, old in before do
+				local state = actionState(action)
+				if stateKey(state) ~= stateKey(old) then
+					if action.Type == Enum.InputActionType.Bool then
+						(if state then action.Pressed else action.Released):fire()
+					end
+					action.StateChanged:fire(state)
+				end
+			end
+		end)
 		local state = if down then Enum.UserInputState.Begin else Enum.UserInputState.End
 		local data = {
 			KeyCode = key,
@@ -545,4 +616,60 @@ return function(host, env, heartbeat, signal)
 		end)
 	end
 	host.seated = seated
+	method("EncodingService", "Base64Encode", function(_, input)
+		return host.base64Encode(input)
+	end)
+	method("EncodingService", "Base64Decode", function(_, input)
+		return host.base64Decode(input)
+	end)
+	method("EncodingService", "DecompressBuffer", function(_, input, algorithm)
+		if algorithm ~= Enum.CompressionAlgorithm.Zstd then
+			error("Only Zstd decompression is simulated", 2)
+		end
+		return host.zstdDecompress(input)
+	end)
+	local images = setmetatable({}, { __mode = "k" })
+	local function extent(v, name, low, high)
+		if typeof(v) ~= "Vector2" or v.X % 1 ~= 0 or v.Y % 1 ~= 0 or v.X < low or v.Y < low or v.X > high or v.Y > high then
+			error(`{name} must be a Vector2 of whole numbers from {low} to {high}`, 3)
+		end
+		return v.X, v.Y
+	end
+	local function region(image, position, size)
+		local state = images[image] or error("EditableImage was destroyed", 3)
+		local x, y = extent(position, "Position", 0, 1023)
+		local w, h = extent(size, "Size", 1, 1024)
+		if x + w > state.width or y + h > state.height then
+			error("Region is outside the EditableImage", 3)
+		end
+		return state, x, y, w, h
+	end
+	method("AssetService", "CreateEditableImage", function(_, options)
+		local width, height = extent(options and options.Size or Vector2.new(512, 512), "Size", 1, 1024)
+		local image = Instance.new("EditableImage")
+		image.Size = Vector2.new(width, height)
+		images[image] = { width = width, height = height, pixels = buffer.create(width * height * 4) }
+		return image
+	end)
+	method("EditableImage", "WritePixelsBuffer", function(image, position, size, input)
+		local state, x, y, w, h = region(image, position, size)
+		if typeof(input) ~= "buffer" or buffer.len(input) ~= w * h * 4 then
+			error("Buffer length must be Size.X * Size.Y * 4", 2)
+		end
+		for row = 0, h - 1 do
+			buffer.copy(state.pixels, ((y + row) * state.width + x) * 4, input, row * w * 4, w * 4)
+		end
+	end)
+	method("EditableImage", "ReadPixelsBuffer", function(image, position, size)
+		local state, x, y, w, h = region(image, position, size)
+		local out = buffer.create(w * h * 4)
+		for row = 0, h - 1 do
+			buffer.copy(out, row * w * 4, state.pixels, ((y + row) * state.width + x) * 4, w * 4)
+		end
+		return out
+	end)
+	method("EditableImage", "Destroy", function(image)
+		images[image] = nil
+	end)
+	host.images = images
 end

@@ -722,3 +722,94 @@ exit 3
         .unwrap();
     assert!(dir.path().join("checked").exists(), "{output:?}");
 }
+
+#[test]
+fn encoding_and_editable_images_round_trip_pixels() {
+    let src = r#"local encoding = game:GetService("EncodingService")
+        local packed = encoding:Base64Decode(buffer.fromstring("KLUv/SBQjQAAUFNwcml0ZSBtYXABAFO0IAE="))
+        local text = encoding:DecompressBuffer(packed, Enum.CompressionAlgorithm.Zstd)
+        assert(buffer.tostring(text) == string.rep("Sprite map", 8))
+        assert(buffer.tostring(encoding:Base64Encode(buffer.fromstring("sprites"))) == "c3ByaXRlcw==")
+        assert(not pcall(function() encoding:Base64Decode(buffer.fromstring("not base64!")) end))
+        assert(not pcall(function() encoding:DecompressBuffer(packed, Enum.CompressionAlgorithm.Zlib) end))
+        local image = game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(4, 3) })
+        assert(image.Size == Vector2.new(4, 3))
+        assert(Content.fromObject(image).Object == image)
+        assert(buffer.len(image:ReadPixelsBuffer(Vector2.zero, image.Size)) == 48)
+        local pixel = buffer.create(4)
+        buffer.writeu32(pixel, 0, 0x11223344)
+        image:WritePixelsBuffer(Vector2.new(2, 1), Vector2.one, pixel)
+        assert(buffer.readu32(image:ReadPixelsBuffer(Vector2.new(2, 1), Vector2.one), 0) == 0x11223344)
+        assert(buffer.readu32(image:ReadPixelsBuffer(Vector2.zero, image.Size), (1 * 4 + 2) * 4) == 0x11223344)
+        assert(not pcall(function() image:WritePixelsBuffer(Vector2.zero, Vector2.new(2, 2), pixel) end))
+        assert(not pcall(function() image:ReadPixelsBuffer(Vector2.new(3, 0), Vector2.new(2, 1)) end))
+        image:Destroy()
+        assert(not pcall(function() image:ReadPixelsBuffer(Vector2.zero, Vector2.one) end))
+        assert(game:GetService("AssetService"):CreateEditableImage().Size == Vector2.new(512, 512))
+        assert(not pcall(function() game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(2048, 1) }) end))"#;
+    run(&["--empty", "-e", src], 0);
+}
+
+#[test]
+fn play_input_actions_follow_pressed_bindings_per_client() {
+    run(
+        &[
+            "--play",
+            "-p",
+            "examples/play",
+            "--players",
+            "2",
+            "-e",
+            r#"
+        local setup = [[
+            local context = Instance.new("InputContext")
+            local pan = Instance.new("InputAction")
+            pan.Name = "Pan"
+            pan.Type = Enum.InputActionType.Direction2D
+            local keys = Instance.new("InputBinding")
+            keys.Up, keys.Left, keys.Down, keys.Right = Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D
+            keys.Parent = pan
+            pan.Parent = context
+            local jump = Instance.new("InputAction")
+            jump.Name = "Jump"
+            local space = Instance.new("InputBinding")
+            space.KeyCode = Enum.KeyCode.Space
+            space.Parent = jump
+            jump.Parent = context
+            context.Name = "Controls"
+            context.Parent = game:GetService("ReplicatedStorage")
+            jump:SetAttribute("Presses", 0)
+            jump.Pressed:Connect(function() jump:SetAttribute("Presses", jump:GetAttribute("Presses") + 1) end)
+            game:GetService("GuiService").MenuOpened:Connect(function() end)
+            local audio = Instance.new("AudioPlayer")
+            audio.Ended:Connect(function() end)
+            audio:Play()
+            assert(audio.IsPlaying)
+            audio:Stop()
+            assert(not audio.IsPlaying)
+            return true
+        ]]
+        local a, b = game.Players.Player1, game.Players.Player2
+        assert(headless.client(a, setup) and headless.client(b, setup))
+        headless.key(a, Enum.KeyCode.W, true)
+        headless.key(a, Enum.KeyCode.D, true)
+        headless.key(a, Enum.KeyCode.Space, true)
+        task.wait()
+        assert(headless.client(a, [[
+            local c = game:GetService("ReplicatedStorage").Controls
+            return c.Pan:GetState() == Vector2.new(1, 1) and c.Jump:GetState() == true and c.Jump:GetAttribute("Presses") == 1
+        ]]))
+        assert(headless.client(b, [[
+            local c = game:GetService("ReplicatedStorage").Controls
+            return c.Pan:GetState() == Vector2.zero and c.Jump:GetState() == false and c.Jump:GetAttribute("Presses") == 0
+        ]]))
+        assert(headless.client(a, [[
+            local c = game:GetService("ReplicatedStorage").Controls
+            c.Enabled = false
+            return c.Pan:GetState() == Vector2.zero
+        ]]))
+    "#,
+        ],
+        0,
+    );
+}

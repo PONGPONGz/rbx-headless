@@ -1,4 +1,5 @@
 mod capture;
+mod encoding;
 mod mcp;
 mod native;
 mod physics;
