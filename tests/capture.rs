@@ -162,3 +162,80 @@ fn movie_matches_replay_and_shows_motion() {
     assert!(a[..n] != a[2 * n..3 * n]);
     assert!(a[2 * n..3 * n] != a[3 * n..]);
 }
+
+#[test]
+fn image_draws_client_sprites_decals_and_occlusion() {
+    if Command::new("ffmpeg").arg("-version").output().is_err() {
+        return;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let src = r#"
+        local p = game.Players:GetPlayers()[1]
+        headless.client(p, [[
+            local function image(w, h, colors)
+                local e = game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(w, h) })
+                local b = buffer.create(w * h * 4)
+                for i, c in colors do buffer.writeu32(b, (i - 1) * 4, c) end
+                e:WritePixelsBuffer(Vector2.zero, e.Size, b)
+                return Content.fromObject(e)
+            end
+            local function block(pos, size, color, transparency)
+                local part = Instance.new("Part")
+                part.Anchored, part.Size, part.Position = true, size, pos
+                part.Color, part.Transparency = color, transparency or 0
+                part.Parent = workspace
+                return part
+            end
+            local function sprite(pos, content, mirrored)
+                local gui = Instance.new("BillboardGui")
+                gui.Size = UDim2.fromScale(2, 2)
+                local label = Instance.new("ImageLabel")
+                label.BackgroundTransparency = 1
+                label.Size = UDim2.fromScale(1, 1)
+                label.ImageContent = content
+                if mirrored then
+                    label.ImageRectOffset, label.ImageRectSize = Vector2.new(2, 0), Vector2.new(-2, 1)
+                end
+                label.Parent = gui
+                gui.Parent = block(pos, Vector3.one, Color3.new(), 1)
+            end
+            local redGreen = image(2, 1, { 0xff0000ff, 0xff00ff00 })
+            block(Vector3.new(0, 0, -5), Vector3.new(8, 8, 1), Color3.new(0, 0, 1))
+            sprite(Vector3.new(0, 0, 0), redGreen, false)
+            sprite(Vector3.new(0, -2.5, 0), redGreen, true)
+            sprite(Vector3.new(0, 3.2, -8), image(1, 1, { 0xffff00ff }), false)
+            local decal = Instance.new("Decal")
+            decal.Face = Enum.NormalId.Back
+            decal.ColorMapContent = image(1, 1, { 0xff00ffff })
+            decal.Parent = block(Vector3.new(3, 0, 0), Vector3.one, Color3.new(1, 1, 1))
+            workspace.CurrentCamera.CFrame = CFrame.new(0, 0, 10)
+            workspace.CurrentCamera.FieldOfView = 60
+        ]])
+    "#;
+    let r = run(
+        tmp.path(),
+        &["--capture", "image", "--capture-player", "1", "-e", src],
+        true,
+    );
+    assert!(path(&r).ends_with("render.png"));
+    let out = Command::new("ffmpeg")
+        .args(["-v", "error", "-i", path(&r)])
+        .args(["-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+        .output()
+        .unwrap();
+    assert_eq!(out.stdout.len(), 1280 * 720 * 3);
+    let at = |x: usize, y: usize| &out.stdout[(y * 1280 + x) * 3..][..3];
+    let (red, green) = ([255, 0, 0], [0, 255, 0]);
+    assert_eq!((at(610, 360), at(670, 360)), (&red[..], &green[..]));
+    assert_eq!((at(610, 515), at(670, 515)), (&green[..], &red[..]));
+    let behind_wall = at(640, 250);
+    assert!(
+        behind_wall[2] > 150 && behind_wall[0] < 60,
+        "{behind_wall:?}"
+    );
+    let decal = at(837, 360);
+    assert!(
+        decal[0] > 150 && decal[1] > 150 && decal[2] < 60,
+        "{decal:?}"
+    );
+}

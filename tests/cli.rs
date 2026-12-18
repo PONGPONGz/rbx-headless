@@ -735,6 +735,26 @@ fn encoding_and_editable_images_round_trip_pixels() {
         local image = game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(4, 3) })
         assert(image.Size == Vector2.new(4, 3))
         assert(Content.fromObject(image).Object == image)
+        local label = Instance.new("ImageLabel")
+        label.ImageContent = Content.fromObject(image)
+        assert(label.ImageContent.Object == image)
+        do
+            local tile = game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(1, 1) })
+            local red = buffer.create(4)
+            buffer.writeu32(red, 0, 0xff0000ff)
+            tile:WritePixelsBuffer(Vector2.zero, Vector2.one, red)
+            local unreferenced = Instance.new("ImageLabel")
+            unreferenced.Name = "Unreferenced"
+            unreferenced.ImageContent = Content.fromObject(tile)
+            unreferenced.Parent = workspace
+        end
+        for _ = 1, 50 do
+            buffer.create(1048576)
+            task.wait()
+        end
+        assert(buffer.readu32(workspace.Unreferenced.ImageContent.Object:ReadPixelsBuffer(Vector2.zero, Vector2.one), 0) == 0xff0000ff)
+        label.ImageContent = Content.fromUri("rbxassetid://1")
+        assert(label.ImageContent.Uri == "rbxassetid://1")
         assert(buffer.len(image:ReadPixelsBuffer(Vector2.zero, image.Size)) == 48)
         local pixel = buffer.create(4)
         buffer.writeu32(pixel, 0, 0x11223344)
@@ -812,4 +832,22 @@ fn play_input_actions_follow_pressed_bindings_per_client() {
         ],
         0,
     );
+}
+
+#[test]
+fn attachments_follow_their_part() {
+    let src = r#"local part = Instance.new("Part")
+        part.CFrame = CFrame.new(1, 2, 3) * CFrame.Angles(0, math.rad(90), 0)
+        local point = Instance.new("Attachment")
+        point.Parent = part
+        local function near(a, b) return (a - b).Magnitude < 1e-4 end
+        assert(near(point.WorldPosition, Vector3.new(1, 2, 3)))
+        point.Position = Vector3.new(0, 0, -2)
+        assert(near(point.WorldPosition, Vector3.new(-1, 2, 3)))
+        point.WorldPosition = Vector3.new(5, 6, 7)
+        assert(near(point.WorldPosition, Vector3.new(5, 6, 7)))
+        part.CFrame += Vector3.new(0, 10, 0)
+        assert(near(point.WorldPosition, Vector3.new(5, 16, 7)))
+        assert(near(point.WorldCFrame.Position, Vector3.new(5, 16, 7)))"#;
+    run(&["--empty", "-e", src], 0);
 }

@@ -268,7 +268,39 @@ return function(host, env, heartbeat, signal)
 		return p.AssemblyLinearVelocity + p.AssemblyAngularVelocity:Cross(point - p.AssemblyCenterOfMass)
 	end)
 	local overrides = setmetatable({}, { __mode = "k" })
+	local function attachmentBase(o)
+		local parent = o.Parent
+		return if parent and parent:IsA("BasePart") then parent.CFrame else CFrame.identity
+	end
+	local function attachmentLocal(o)
+		local ok, cf = pcall(function()
+			return o.CFrame
+		end)
+		return if ok and cf then cf else CFrame.identity
+	end
+	-- Lune forgets which object a stored Content refers to, so keep the original.
+	-- Strong keys: an instance in the tree may have no Luau references.
+	local contentRefs = {}
 	function host.deviceWrite(o, k, v)
+		if contentRefs[o] then
+			contentRefs[o][k] = nil
+		end
+		if typeof(v) == "Content" and v.SourceType == Enum.ContentSourceType.Object then
+			contentRefs[o] = contentRefs[o] or {}
+			contentRefs[o][k] = v
+			return true
+		end
+		if (k == "WorldPosition" or k == "WorldCFrame" or k == "Position") and o.ClassName == "Attachment" then
+			local base, current = attachmentBase(o), attachmentLocal(o)
+			if k == "Position" then
+				o.CFrame = CFrame.new(v) * current.Rotation
+			elseif k == "WorldCFrame" then
+				o.CFrame = base:ToObjectSpace(v)
+			else
+				o.CFrame = base:ToObjectSpace(CFrame.new(v) * (base * current).Rotation)
+			end
+			return true
+		end
 		if k == "AssemblyAngularVelocity" and o:IsA("BasePart") then
 			assert(typeof(v) == "Vector3", "Expected angular velocity")
 			overrides[o] = overrides[o] or {}
@@ -285,6 +317,18 @@ return function(host, env, heartbeat, signal)
 		end
 	end
 	function host.default(obj, k)
+		local ref = contentRefs[obj] and contentRefs[obj][k]
+		if ref then
+			return ref
+		end
+		if (k == "WorldPosition" or k == "WorldCFrame" or k == "Position") and obj.ClassName == "Attachment" then
+			local current = attachmentLocal(obj)
+			if k == "Position" then
+				return current.Position
+			end
+			local world = attachmentBase(obj) * current
+			return if k == "WorldCFrame" then world else world.Position
+		end
 		if overrides[obj] and overrides[obj][k] ~= nil then
 			return overrides[obj][k]
 		end
@@ -628,7 +672,7 @@ return function(host, env, heartbeat, signal)
 		end
 		return host.zstdDecompress(input)
 	end)
-	local images = setmetatable({}, { __mode = "k" })
+	local images = {}
 	local function extent(v, name, low, high)
 		if typeof(v) ~= "Vector2" or v.X % 1 ~= 0 or v.Y % 1 ~= 0 or v.X < low or v.Y < low or v.X > high or v.Y > high then
 			error(`{name} must be a Vector2 of whole numbers from {low} to {high}`, 3)
@@ -648,7 +692,7 @@ return function(host, env, heartbeat, signal)
 		local width, height = extent(options and options.Size or Vector2.new(512, 512), "Size", 1, 1024)
 		local image = Instance.new("EditableImage")
 		image.Size = Vector2.new(width, height)
-		images[image] = { width = width, height = height, pixels = buffer.create(width * height * 4) }
+		images[image] = { width = width, height = height, pixels = buffer.create(width * height * 4), version = 0 }
 		return image
 	end)
 	method("EditableImage", "WritePixelsBuffer", function(image, position, size, input)
@@ -659,6 +703,7 @@ return function(host, env, heartbeat, signal)
 		for row = 0, h - 1 do
 			buffer.copy(state.pixels, ((y + row) * state.width + x) * 4, input, row * w * 4, w * 4)
 		end
+		state.version += 1
 	end)
 	method("EditableImage", "ReadPixelsBuffer", function(image, position, size)
 		local state, x, y, w, h = region(image, position, size)

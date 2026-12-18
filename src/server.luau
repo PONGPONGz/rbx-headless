@@ -8,6 +8,19 @@ host.clock, host.setSampler = clock, setSampler
 host.view = function()
 	return headless.camera, #players:GetPlayers(), #headless.messages, headless.datastore.stats()
 end
+host.captureTarget = function()
+	local player = headless.capturePlayer
+	if not player and host.capturePlayer then
+		player = players:GetPlayers()[host.capturePlayer]
+	end
+	if player and headless.clientGame then
+		local ok, world = pcall(headless.clientGame, player)
+		if ok and world then
+			return world, player
+		end
+	end
+	return game, nil
+end
 game.GameId = 0
 game.PlaceId = 0
 game.JobId = "headless-" .. host.seed

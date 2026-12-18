@@ -24,6 +24,7 @@ pub enum Mode {
     Off,
     Replay,
     Render,
+    Image,
 }
 impl Mode {
     pub fn label(self) -> &'static str {
@@ -31,12 +32,14 @@ impl Mode {
             Self::Off => "off",
             Self::Replay => "replay",
             Self::Render => "render",
+            Self::Image => "image",
         }
     }
     fn filename(self) -> &'static str {
         match self {
             Self::Replay => "replay.jsonl",
             Self::Render => "render.mp4",
+            Self::Image => "render.png",
             Self::Off => unreachable!(),
         }
     }
@@ -47,7 +50,7 @@ pub struct Job {
 }
 impl Job {
     pub fn new(mode: Mode, dir: &Path) -> Result<Self> {
-        ensure!(mode != Mode::Off, "Select replay or render");
+        ensure!(mode != Mode::Off, "Select replay, render or image");
         fs::create_dir_all(dir).with_context(|| format!("Creating {}", dir.display()))?;
         Ok(Self {
             dir: tempfile::Builder::new()
@@ -82,10 +85,64 @@ struct Part {
     size: [f32; 3],
     color: [f32; 3],
     opacity: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    decals: Option<Vec<Surface>>,
+}
+/// A Decal, or a tiled Texture when `tile` holds StudsPerTileU/V and OffsetStudsU/V.
+#[derive(Serialize, Deserialize)]
+struct Surface {
+    face: String,
+    image: u32,
+    color: [f32; 3],
+    opacity: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tile: Option<[f32; 4]>,
+}
+/// A BillboardGui. `size` is X scale, X offset, Y scale, Y offset.
+#[derive(Serialize, Deserialize)]
+struct Billboard {
+    anchor: [f32; 3],
+    offset: [f32; 3],
+    size: [f32; 4],
+    top: bool,
+    items: Vec<Item>,
+}
+/// A painted GUI rectangle. `rect` holds scale and offset pairs for x, y,
+/// width and height of the billboard canvas. `source` is ImageRectOffset and
+/// ImageRectSize.
+#[derive(Serialize, Deserialize)]
+struct Item {
+    rect: [f32; 8],
+    color: [f32; 3],
+    opacity: f32,
+    rotation: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    image: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    source: Option<[f32; 4]>,
+}
+/// RGBA pixels of an EditableImage, sent when first seen or changed.
+#[derive(Serialize, Deserialize)]
+struct ImageData {
+    id: u32,
+    width: u32,
+    height: u32,
+    data: String,
+}
+#[derive(Serialize, Deserialize)]
+struct Perspective {
+    transform: [f32; 12],
+    fov: f32,
 }
 #[derive(Serialize, Deserialize)]
 struct Scene {
     parts: Vec<Part>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    billboards: Option<Vec<Billboard>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    images: Option<Vec<ImageData>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    perspective: Option<Perspective>,
     time: f64,
     players: u32,
     messages: u64,
@@ -130,6 +187,49 @@ impl Sample {
                 "Invalid geometry for part {}",
                 p.id
             );
+            for d in p.decals.iter().flatten() {
+                ensure!(
+                    d.color
+                        .iter()
+                        .chain([&d.opacity])
+                        .chain(d.tile.iter().flatten())
+                        .all(|n| n.is_finite())
+                        && d.tile.is_none_or(|t| t[0] > 0. && t[1] > 0.),
+                    "Invalid surface on part {}",
+                    p.id
+                );
+            }
+        }
+        let boards = s.billboards.as_deref().unwrap_or_default();
+        ensure!(boards.len() <= 10000, "Too many billboards");
+        for b in boards {
+            ensure!(
+                b.anchor
+                    .iter()
+                    .chain(&b.offset)
+                    .chain(&b.size)
+                    .chain(b.items.iter().flat_map(|i| {
+                        i.rect
+                            .iter()
+                            .chain(&i.color)
+                            .chain([&i.opacity, &i.rotation])
+                            .chain(i.source.iter().flatten())
+                    }))
+                    .all(|n| n.is_finite()),
+                "Invalid billboard"
+            );
+        }
+        for i in s.images.as_deref().unwrap_or_default() {
+            ensure!(
+                (1..=1024).contains(&i.width) && (1..=1024).contains(&i.height),
+                "Invalid image size"
+            );
+        }
+        if let Some(p) = &s.perspective {
+            ensure!(
+                p.transform.iter().all(|n| n.is_finite()) && p.fov > 0. && p.fov < 180.,
+                "Invalid camera"
+            );
         }
         Ok(())
     }
@@ -147,7 +247,7 @@ struct Output {
 impl Output {
     fn write(&mut self, sample: Sample) -> Result<()> {
         sample.check(self.count)?;
-        self.visible |= !sample.scene.parts.is_empty();
+        self.visible |= !sample.scene.parts.is_empty() || sample.scene.billboards.is_some();
         match &mut self.sink {
             Sink::Replay(w) => {
                 let data = serde_json::to_vec(&sample)?;
@@ -198,6 +298,7 @@ impl Recorder {
                 Sink::Replay(f)
             }
             Mode::Render => Sink::Movie(Box::new(render::Movie::new(&path, fps, None)?)),
+            Mode::Image => Sink::Movie(Box::new(render::Movie::still(&path))),
             Mode::Off => bail!("Recording disabled"),
         };
         let output = Rc::new(RefCell::new(Some(Output {
@@ -223,7 +324,7 @@ impl Recorder {
             lua.load(include_str!("capture.luau"))
                 .set_name("@capture")
                 .eval::<Function>()?
-                .call((host.clone(), emit, fps))
+                .call((host.clone(), emit, fps, mode == Mode::Image))
         };
         let stop = setup().map_err(|e| anyhow::anyhow!("{e}"))?;
         Ok(Self {

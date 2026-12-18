@@ -5,6 +5,8 @@
 - Filter Roblox and GitHub credentials from child processes and add an optional PowerShell 7 launcher for the CLI.
 - Remove the upstream update check and installation workflow from the agent skill. Existing copies need manual replacement.
 - Run client sprite code headless: `EncodingService` base64 and Zstd decompression, and `EditableImage` pixel buffers.
+- Capture a client's view with `--capture-player`, drawn through its perspective camera with decals, tiled textures and `BillboardGui` sprites. Save a single PNG with `--capture image`.
+- Make `Attachment` positions follow their part, and keep the `EditableImage` behind a stored `Content`.
 - Simulate `InputAction:GetState()` and its events for keys pressed with `headless.key`, and add the `GuiService` menu events.
 
 ## 0.6.1 · Navigation

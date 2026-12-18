@@ -21,7 +21,15 @@ rbx-headless replay .rbx-headless/run-EXAMPLE/replay.jsonl -o conveyor.mp4
 rbx-headless replay .rbx-headless/run-EXAMPLE/replay.jsonl --yaw -40 -o side.mp4
 ```
 
-**Render** draws the scene in software as the test runs and pipes RGB frames to FFmpeg. The result is a silent 1280 × 720 H.264 MP4. It writes no separate replay. Both video paths need `ffmpeg` with the libx264 encoder on PATH. On macOS, `brew install ffmpeg` is one way to install it. Offline export refuses to overwrite files.
+**Render** draws the scene in software as the test runs and pipes RGB frames to FFmpeg. The result is a silent 1280 × 720 H.264 MP4. It writes no separate replay.
+
+**Image** saves only the final frame as `render.png`. It samples the scene once, so it is the fastest way to look at a result.
+
+```sh
+rbx-headless -p game.rbxl --play --capture image --capture-player 1 -e "task.wait(3)"
+```
+
+Without `--capture-player`, capture records the server Workspace. With it, or with `headless.capturePlayer = player` in a test, capture records that client's Workspace and PlayerGui and looks through its `CurrentCamera` in perspective. Setting `headless.camera` keeps the orthographic view. Both video paths need `ffmpeg` with the libx264 encoder on PATH. On macOS, `brew install ffmpeg` is one way to install it. Offline export refuses to overwrite files.
 
 ## Timing and outputs
 
@@ -44,8 +52,13 @@ headless.camera = {
 }
 ```
 
-The renderer draws blocks, wedges, cylinders and balls with directional shading and approximate transparency. It uses boxes for meshes and other unsupported shapes. Set a part's CFrame to move and rotate it. If you set Position separately, it takes precedence over CFrame translation in the recording.
+The renderer draws blocks, wedges, cylinders and balls with directional shading and approximate transparency. It uses boxes for meshes and other unsupported shapes. It also draws:
 
-Only the server Workspace contributes geometry. The simulator does not generate avatars for connected players. A script has to create their visible parts. Logic tests with no parts show a blank background. Terrain, textures, UI, client-only effects, Studio lighting and physics are outside this renderer.
+- `Decal` and `Texture` images on box faces, including on invisible parts. Textures tile by `StudsPerTileU` and `StudsPerTileV`. Side-face image orientation is approximate.
+- `BillboardGui` frames and images, with nested scale and offset layout, `ZIndex`, `AnchorPoint`, rotation, tint, transparency, `ImageRectOffset`, mirrored `ImageRectSize` and `AlwaysOnTop`. Images use nearest-neighbour sampling.
+
+Images must be `EditableImage` objects. Asset IDs are not downloaded and draw nothing. Set a part's CFrame to move and rotate it. If you set Position separately, it takes precedence over CFrame translation in the recording.
+
+The simulator does not generate avatars for connected players. A script has to create their visible parts. Logic tests with no parts show a blank background. Terrain, text, ScreenGui and SurfaceGui, particles, Lighting settings, shadows, materials and Studio physics are outside this renderer.
 
 See [MCP capture](mcp.md#record-a-session) to change mode mid-session. The [agent skill](../skills/rbx-headless/SKILL.md) uses these same controls.
