@@ -114,7 +114,7 @@ return function()
 		function event:active()
 			return #listeners > 0
 		end
-		function event:clear()
+		function event:disconnectAll()
 			for _, c in listeners do
 				c.Connected = false
 			end

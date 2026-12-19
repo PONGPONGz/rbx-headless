@@ -211,8 +211,11 @@ return function(host, env, heartbeat, signal)
 		s.Playing = true
 	end)
 	-- Strong keys: a playing instance in the tree may have no Luau references.
-	local audioPlaying = {}
+	local audioPlaying = host.instanceTable()
 	method("AudioPlayer", "Play", function(player)
+		if host.isRemoved(player) then
+			return
+		end
 		audioPlaying[player] = true
 	end)
 	method("AudioPlayer", "Stop", function(player)
@@ -268,7 +271,7 @@ return function(host, env, heartbeat, signal)
 		return p.AssemblyLinearVelocity + p.AssemblyAngularVelocity:Cross(point - p.AssemblyCenterOfMass)
 	end)
 	-- Strong keys: an instance in the tree may have no Luau references.
-	local overrides = {}
+	local overrides = host.instanceTable()
 	local function attachmentBase(o)
 		local parent = o.Parent
 		return if parent and parent:IsA("BasePart") then parent.CFrame else CFrame.identity
@@ -281,8 +284,8 @@ return function(host, env, heartbeat, signal)
 	end
 	-- Lune forgets which object a stored Content refers to, so keep the original.
 	-- Strong keys: an instance in the tree may have no Luau references.
-	local contentRefs = {}
-	local images = {}
+	local contentRefs = host.instanceTable()
+	local images = host.instanceTable()
 	-- Older property names that write the same value as a Content property.
 	local contentNames =
 		{ Image = "ImageContent", Texture = "ColorMapContent", TextureContent = "ColorMapContent", ColorMap = "ColorMapContent" }
@@ -298,17 +301,16 @@ return function(host, env, heartbeat, signal)
 			end
 		end
 	end
-	function host.forget(o)
-		overrides[o], contentRefs[o], images[o], audioPlaying[o] = nil, nil, nil, nil
-	end
 	function host.deviceWrite(o, k, v)
 		local name = contentNames[k] or k
 		if contentRefs[o] then
 			contentRefs[o][name] = nil
 		end
 		if typeof(v) == "Content" and v.SourceType == Enum.ContentSourceType.Object then
-			contentRefs[o] = contentRefs[o] or {}
-			contentRefs[o][name] = v
+			if not host.isRemoved(o) then
+				contentRefs[o] = contentRefs[o] or {}
+				contentRefs[o][name] = v
+			end
 			return true
 		end
 		if (k == "WorldPosition" or k == "WorldCFrame" or k == "Position") and o:IsA("Attachment") then
@@ -322,18 +324,11 @@ return function(host, env, heartbeat, signal)
 			end
 			return true
 		end
-		if k == "AssemblyAngularVelocity" and o:IsA("BasePart") then
-			assert(typeof(v) == "Vector3", "Expected angular velocity")
-			overrides[o] = overrides[o] or {}
-			overrides[o][k] = v
-			if host.replicate then
-				host.replicate(o, k)
-			end
-			return true
-		end
 		if device[k] ~= nil and o.ClassName == "UserInputService" then
-			overrides[o] = overrides[o] or {}
-			overrides[o][k] = v
+			if not host.isRemoved(o) then
+				overrides[o] = overrides[o] or {}
+				overrides[o][k] = v
+			end
 			return true
 		end
 	end
@@ -385,9 +380,6 @@ return function(host, env, heartbeat, signal)
 		if k == "AssemblyCenterOfMass" and obj:IsA("BasePart") then
 			host.limit("estimatedMass")
 			return obj.Position
-		end
-		if k == "AssemblyAngularVelocity" and obj:IsA("BasePart") then
-			return Vector3.zero
 		end
 		if k == "ViewportSize" and obj.ClassName == "Camera" then
 			return headless.viewport or Vector2.new(1280, 720)

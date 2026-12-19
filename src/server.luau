@@ -10,6 +10,9 @@ host.view = function()
 end
 -- Keep the first match, so a capture stays on its player after they leave.
 local captured
+host.isCaptured = function(world)
+	return captured ~= nil and captured.world == world
+end
 host.captureTarget = function(final)
 	local wanted = headless.capturePlayer or host.capturePlayer
 	if not wanted then
@@ -158,7 +161,7 @@ function headless.leave(player)
 	end
 	headless.playerEvent("PlayerRemoving", player)
 	headless.disconnect(player)
-	player.Parent = nil
+	player:Destroy()
 	headless.sync()
 end
 for i = 1, if host.play then 0 else host.players do
@@ -358,9 +361,12 @@ function headless.boot()
 	return names
 end
 function headless.play(count, serverOnly)
+	local hint = if #players:GetPlayers() > 0
+		then if host.session then " (call start_server with players = 0)" else " (pass --players 0)"
+		else ""
 	assert(
 		not host.playing and not next(started) and #players:GetPlayers() == 0,
-		"Play needs a fresh zero-player session (pass --players 0)"
+		"Play needs a fresh zero-player session" .. hint
 	)
 	host.playing, host.noClients = true, serverOnly
 	if not workspace:FindFirstChildOfClass("Terrain") then

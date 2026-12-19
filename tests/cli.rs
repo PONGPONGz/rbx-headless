@@ -918,17 +918,28 @@ fn listeners_and_instance_state_survive_gc_until_destroyed() {
             "1",
             "-e",
             r#"
+        local serverPlayer = game.Players:GetPlayers()[1]
+        do
+            local owned = Instance.new("Part")
+            owned.Name = "OwnedPart"
+            owned.Parent = workspace
+            owned:SetNetworkOwner(serverPlayer)
+        end
+        for i = 1, 200 do local _ = table.create(20000, i) end
+        assert(workspace.OwnedPart:GetNetworkOwner() == serverPlayer)
+
         headless.runClients([[
             local player = game.Players.LocalPlayer
             local playerGui = player:FindFirstChildOfClass("PlayerGui") or Instance.new("PlayerGui", player)
             local gui = Instance.new("ScreenGui")
             gui.Parent = playerGui
             local hits = { lost = 0, kept = 0 }
+            local lostConn
             do
                 local b = Instance.new("TextButton")
                 b.Name = "Lost"
                 b.Parent = gui
-                b.Activated:Connect(function() hits.lost += 1 end)
+                lostConn = b.Activated:Connect(function() hits.lost += 1 end)
             end
             local kept = Instance.new("TextButton")
             kept.Name = "Kept"
@@ -965,6 +976,7 @@ fn listeners_and_instance_state_survive_gc_until_destroyed() {
             local lostBtn = gui.Lost
             local lostEvent = lostBtn.Activated
             lostBtn:Destroy()
+            assert(lostConn.Connected == false, "destroyed button should disconnect listeners")
             lostEvent:fire()
             assert(hits.lost == 1, "destroyed button should not fire old listeners")
         ]])
@@ -976,7 +988,136 @@ fn listeners_and_instance_state_survive_gc_until_destroyed() {
 }
 
 #[test]
-fn play_error_names_players_flag_and_version_shows_commit() {
+fn destroyed_instances_and_removed_replicas_do_not_leak() {
+    run(
+        &[
+            "--empty",
+            "--players",
+            "2",
+            "-e",
+            r#"
+        local function collectGarbage()
+            for i = 1, 200 do
+                local _ = table.create(20000, i)
+            end
+        end
+
+        local players = game.Players:GetPlayers()
+        local p1, p2 = players[1], players[2]
+        local probes = setmetatable({}, { __mode = "v" })
+
+        -- Post-destroy signal access and writes must not re-pin instances.
+        local function checkPostDestroy()
+            local part = Instance.new("Part")
+            part.Parent = workspace
+            part.AssemblyLinearVelocity = Vector3.new(1, 2, 3)
+            part.AssemblyAngularVelocity = Vector3.new(4, 5, 6)
+            part:SetNetworkOwner(p1)
+            local getProp = part.GetPropertyChangedSignal
+            local setOwner = part.SetNetworkOwner
+            part.Changed:Connect(function() end)
+            part.Touched:Connect(function() end)
+            probes.postDestroyPart = part
+
+            local model = Instance.new("Model")
+            model.Parent = workspace
+            local scaleTo = model.ScaleTo
+            model:ScaleTo(2)
+            probes.postDestroyModel = model
+
+            part:Destroy()
+            model:Destroy()
+
+            part.AssemblyLinearVelocity = Vector3.new(9, 9, 9)
+            part.AssemblyAngularVelocity = Vector3.new(8, 8, 8)
+            setOwner(part, p1)
+            getProp(part, "Name"):Connect(function() end)
+            scaleTo(model, 3)
+        end
+        checkPostDestroy()
+
+        -- Server-deleted replicas (sync path) must be retired on clients.
+        local serverPart = Instance.new("Part")
+        serverPart.Name = "TransientPart"
+        serverPart.Parent = workspace
+        headless.sync()
+        local replicaConn
+        local function attachReplica()
+            local clientPart = headless.clientGame(p1).Workspace.TransientPart
+            replicaConn = clientPart.Changed:Connect(function() end)
+            clientPart.Touched:Connect(function() end)
+            probes.replica = clientPart
+        end
+        attachReplica()
+        serverPart:Destroy()
+        headless.sync()
+        assert(replicaConn.Connected == false, "removed client replica should disconnect listeners")
+
+        -- Disconnected client state must be retired so the client tree can be collected.
+        local function touchClient()
+            local cg = headless.clientGame(p2)
+            local uis = cg:GetService("UserInputService")
+            uis.TouchEnabled = true
+            local btn = Instance.new("TextButton")
+            btn.Parent = cg.Workspace
+            btn.Activated:Connect(function() end)
+            probes.disconnectedBtn = btn
+            probes.disconnectedUis = uis
+        end
+        touchClient()
+        headless.leave(p2)
+
+        collectGarbage()
+        assert(probes.postDestroyPart == nil, "post-destroy writes/signals leaked Part")
+        assert(probes.postDestroyModel == nil, "post-destroy ScaleTo leaked Model")
+        assert(probes.replica == nil, "removed client replica leaked")
+        assert(probes.disconnectedBtn == nil, "disconnected client button leaked")
+        assert(probes.disconnectedUis == nil, "disconnected client UserInputService leaked")
+    "#,
+        ],
+        0,
+    );
+
+    // Incremental replication (forget path) must also retire hidden client replicas.
+    run(
+        &[
+            "--empty",
+            "--players",
+            "0",
+            "-e",
+            r#"
+        local s = Instance.new("Script")
+        s.Source = "local _ = 1"
+        s.Parent = game:GetService("ServerScriptService")
+        headless.play(1, false)
+        local p1 = game.Players:GetPlayers()[1]
+        local part = Instance.new("Part")
+        part.Name = "HiddenPart"
+        part.Parent = workspace
+        task.wait(0.05)
+
+        local probes = setmetatable({}, { __mode = "v" })
+        local conn
+        local function attachHidden()
+            local replica = headless.clientGame(p1).Workspace.HiddenPart
+            conn = replica.Changed:Connect(function() end)
+            probes.hidden = replica
+        end
+        attachHidden()
+        part.Parent = game:GetService("ServerStorage")
+        task.wait(0.05)
+
+        assert(conn.Connected == false, "hidden client replica should disconnect listeners")
+        for i = 1, 200 do local _ = table.create(20000, i) end
+        assert(probes.hidden == nil, "hidden client replica leaked")
+    "#,
+        ],
+        0,
+    );
+}
+
+#[test]
+fn play_error_hints_match_cause() {
     let r = run(
         &["--empty", "--players", "1", "-e", "headless.play(1, false)"],
         1,
@@ -987,6 +1128,31 @@ fn play_error_names_players_flag_and_version_shows_commit() {
         "expected --players 0 hint in error, got: {err}"
     );
 
+    let r2 = run(
+        &[
+            "--empty",
+            "--players",
+            "0",
+            "-e",
+            r#"
+            local s = Instance.new("Script")
+            s.Source = "local x = 1"
+            s.Parent = game:GetService("ServerScriptService")
+            headless.boot()
+            headless.play(1, false)
+            "#,
+        ],
+        1,
+    );
+    let err2 = r2["results"][0]["log"].as_str().unwrap_or("");
+    assert!(
+        err2.contains("Play needs a fresh zero-player session") && !err2.contains("--players 0"),
+        "unexpected --players 0 hint when already zero players, got: {err2}"
+    );
+}
+
+#[test]
+fn version_includes_commit_hash() {
     let out = Command::new(env!("CARGO_BIN_EXE_rbx-headless"))
         .arg("--version")
         .output()
@@ -997,10 +1163,12 @@ fn play_error_names_players_flag_and_version_shows_commit() {
         version.contains(env!("CARGO_PKG_VERSION")),
         "missing pkg version: {version}"
     );
-    assert!(
-        version.contains('(') && version.contains(')'),
-        "missing commit hash in --version: {version}"
-    );
+    if Path::new(env!("CARGO_MANIFEST_DIR")).join(".git").exists() {
+        assert!(
+            version.contains('(') && version.contains(')'),
+            "missing commit hash in --version: {version}"
+        );
+    }
 }
 
 #[test]

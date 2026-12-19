@@ -12,9 +12,21 @@ return function(host, env, world, heartbeat, signal)
 	end
 	env.RaycastParams = { new = params }
 	env.OverlapParams = { new = params }
+	-- A Heartbeat listener can still hold a part after another listener removes it.
+	-- Retain the last transform on that handle, but never reinsert it in the index.
+	local removed = setmetatable({}, { __mode = "k" })
+	function host.isRemoved(o)
+		return removed[o] ~= nil
+	end
+	local instanceTables = {}
+	local function instanceTable()
+		local t = {}
+		table.insert(instanceTables, t)
+		return t
+	end
+	host.instanceTable = instanceTable
 	-- Strong keys: an instance in the tree may have no Luau references.
 	local signals = {}
-	local scales, vel, owners = {}, {}, {}
 	local function changed(obj, key)
 		local s = signals[obj]
 		if s and s[key] then
@@ -22,12 +34,24 @@ return function(host, env, world, heartbeat, signal)
 		end
 	end
 	local function event(obj, key)
+		if removed[obj] then
+			return signal()
+		end
 		local s = signals[obj] or {}
 		signals[obj] = s
 		if not s[key] then
 			s[key] = signal()
 		end
 		return s[key]
+	end
+	local function retireSignals(obj)
+		local s = signals[obj]
+		if s then
+			for _, ev in s do
+				ev:disconnectAll()
+			end
+			signals[obj] = nil
+		end
 	end
 	host.event = event
 	local function send(obj, key, ...)
@@ -77,7 +101,7 @@ return function(host, env, world, heartbeat, signal)
 	end)
 	-- Build one tag index per DataModel on first use. Games query it on every
 	-- render step, so keep it current at ancestry and tag changes.
-	local indexes = {}
+	local indexes = instanceTable()
 	local function indexTag(cs, name, obj, adding)
 		local index = indexes[cs]
 		if not index then
@@ -313,6 +337,9 @@ return function(host, env, world, heartbeat, signal)
 	for _, key in { "Touched", "TouchEnded" } do
 		host.property("BasePart", key, function(obj)
 			local e = event(obj, key)
+			if removed[obj] then
+				return e
+			end
 			if not contacts[obj] then
 				contacts[obj] = {}
 			end
@@ -408,10 +435,10 @@ return function(host, env, world, heartbeat, signal)
 	method("Workspace", "GetPartsInPart", function(ws, p, params)
 		return overlap(ws, p.CFrame, p.Size, shape(p), params, p)
 	end)
-	-- A Heartbeat listener can still hold a part after another listener removes it.
-	-- Retain the last transform on that handle, but never reinsert it in the index.
-	local removed = setmetatable({}, { __mode = "k" })
 	local function retire(o)
+		if removed[o] then
+			return
+		end
 		if isPart(o) then
 			removed[o] = { CFrame = o.CFrame, Size = o.Size }
 		elseif o:IsA("Model") then
@@ -419,17 +446,18 @@ return function(host, env, world, heartbeat, signal)
 		else
 			removed[o] = {}
 		end
-		local s = signals[o]
-		if s then
-			for _, ev in s do
-				ev:clear()
-			end
-		end
-		signals[o], scales[o], vel[o], owners[o] = nil, nil, nil, nil
-		if host.forget then
-			host.forget(o)
+		retireSignals(o)
+		contacts[o] = nil
+		for _, t in instanceTables do
+			t[o] = nil
 		end
 		drop(o)
+	end
+	function host.retireTree(root)
+		for _, child in root:GetDescendants() do
+			retire(child)
+		end
+		retire(root)
 	end
 	local function clone(o)
 		local copy = get(o, "Clone")(o)
@@ -601,6 +629,12 @@ return function(host, env, world, heartbeat, signal)
 				old[k] = v
 				return
 			end
+			if old.CFrame and (k == "AssemblyLinearVelocity" or k == "AssemblyAngularVelocity") then
+				if k == "AssemblyAngularVelocity" then
+					assert(typeof(v) == "Vector3", "Expected angular velocity")
+				end
+				return
+			end
 		end
 		if k == "Enabled" and obj:IsA("BaseScript") then
 			obj.Disabled = not v
@@ -712,7 +746,7 @@ return function(host, env, world, heartbeat, signal)
 			end
 		end)
 	end)
-	local rigs = {}
+	local scales, vel, angVel, rigs, owners = instanceTable(), instanceTable(), instanceTable(), {}, instanceTable()
 	local V = Vector3.new
 	local zero = Vector3.zero
 	local up = Vector3.yAxis
@@ -737,6 +771,9 @@ return function(host, env, world, heartbeat, signal)
 	end)
 	method("Model", "ScaleTo", function(m, s)
 		assert(s > 0 and s < math.huge)
+		if removed[m] then
+			return
+		end
 		local ratio = s / (scales[m] or 1)
 		local center = pivot(m).Position
 		for _, p in m:GetDescendants() do
@@ -748,6 +785,9 @@ return function(host, env, world, heartbeat, signal)
 		scales[m] = s
 	end)
 	method("BasePart", "SetNetworkOwner", function(o, owner)
+		if removed[o] then
+			return
+		end
 		owners[o] = owner
 	end)
 	method("BasePart", "GetNetworkOwner", function(o)
@@ -955,6 +995,9 @@ return function(host, env, world, heartbeat, signal)
 		if k == "AssemblyLinearVelocity" and isPart(o) then
 			return vel[o] or zero
 		end
+		if k == "AssemblyAngularVelocity" and isPart(o) then
+			return angVel[o] or zero
+		end
 		if (k == "Health" or k == "Jump" or k == "WalkSpeed" or k == "JumpPower") and o.ClassName == "Humanoid" then
 			local ok, v = pcall(get, o, k)
 			if ok then
@@ -989,7 +1032,20 @@ return function(host, env, world, heartbeat, signal)
 	end
 	writeExtra = function(o, k, v)
 		if k == "AssemblyLinearVelocity" and isPart(o) then
-			vel[o] = v
+			if not removed[o] then
+				vel[o] = v
+			end
+			return true
+		end
+		if k == "AssemblyAngularVelocity" and isPart(o) then
+			assert(typeof(v) == "Vector3", "Expected angular velocity")
+			if not removed[o] then
+				angVel[o] = v
+				if host.replicate then
+					host.replicate(o, k)
+				end
+				changed(o, k)
+			end
 			return true
 		end
 		if k == "Health" and o.ClassName == "Humanoid" then
