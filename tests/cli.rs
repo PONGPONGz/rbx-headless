@@ -1053,19 +1053,49 @@ fn destroyed_instances_and_removed_replicas_do_not_leak() {
         headless.sync()
         assert(replicaConn.Connected == false, "removed client replica should disconnect listeners")
 
-        -- Disconnected client state must be retired so the client tree can be collected.
+        -- Disconnected client state (including RunService, Players, Bindable/Remote/ContextAction/StarterGui) must be retired.
+        local rsTicks = 0
+        local rsConn, playerConn, bindConn
         local function touchClient()
             local cg = headless.clientGame(p2)
             local uis = cg:GetService("UserInputService")
             uis.TouchEnabled = true
+            local rs = cg:GetService("RunService")
+            rsConn = rs.RenderStepped:Connect(function() rsTicks += 1 end)
+            rs:BindToRenderStep("TestBind", 1, function() rsTicks += 1 end)
+            local clientPlayers = cg:GetService("Players")
+            playerConn = clientPlayers.PlayerAdded:Connect(function() end)
+            local cas = cg:GetService("ContextActionService")
+            cas:BindAction("Jump", function() end, false, Enum.KeyCode.Space)
+            local sg = cg:GetService("StarterGui")
+            sg:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, false)
+            sg:SetCore("ResetButtonCallback", false)
+            local be = Instance.new("BindableEvent")
+            be.Parent = cg.Workspace
+            bindConn = be.Event:Connect(function() end)
+            local bf = Instance.new("BindableFunction")
+            bf.Parent = cg.Workspace
+            bf.OnInvoke = function() return 1 end
             local btn = Instance.new("TextButton")
             btn.Parent = cg.Workspace
             btn.Activated:Connect(function() end)
             probes.disconnectedBtn = btn
             probes.disconnectedUis = uis
+            probes.disconnectedRs = rs
+            probes.disconnectedPlayers = clientPlayers
+            probes.disconnectedCas = cas
+            probes.disconnectedSg = sg
+            probes.disconnectedBe = be
+            probes.disconnectedBf = bf
         end
         touchClient()
         headless.leave(p2)
+        assert(rsConn.Connected == false, "disconnected RunService should disconnect RenderStepped")
+        assert(playerConn.Connected == false, "disconnected Players should disconnect PlayerAdded")
+        assert(bindConn.Connected == false, "disconnected BindableEvent should disconnect Event")
+        local ticksAtLeave = rsTicks
+        task.wait(0.05)
+        assert(rsTicks == ticksAtLeave, "disconnected client RenderStepped/BindToRenderStep kept firing")
 
         collectGarbage()
         assert(probes.postDestroyPart == nil, "post-destroy writes/signals leaked Part")
@@ -1073,6 +1103,12 @@ fn destroyed_instances_and_removed_replicas_do_not_leak() {
         assert(probes.replica == nil, "removed client replica leaked")
         assert(probes.disconnectedBtn == nil, "disconnected client button leaked")
         assert(probes.disconnectedUis == nil, "disconnected client UserInputService leaked")
+        assert(probes.disconnectedRs == nil, "disconnected client RunService leaked")
+        assert(probes.disconnectedPlayers == nil, "disconnected client Players leaked")
+        assert(probes.disconnectedCas == nil, "disconnected client ContextActionService leaked")
+        assert(probes.disconnectedSg == nil, "disconnected client StarterGui leaked")
+        assert(probes.disconnectedBe == nil, "disconnected client BindableEvent leaked")
+        assert(probes.disconnectedBf == nil, "disconnected client BindableFunction leaked")
     "#,
         ],
         0,

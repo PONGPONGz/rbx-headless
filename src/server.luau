@@ -1,5 +1,25 @@
 local host, scheduler, setupStores, setupClients, agent = ...
 local method, property = host.method, host.property
+local instanceTables, retireHooks = {}, {}
+function host.instanceTable()
+	local t = {}
+	table.insert(instanceTables, t)
+	return t
+end
+function host.onRetire(fn)
+	table.insert(retireHooks, fn)
+end
+function host.clearRetired(o)
+	for _, t in instanceTables do
+		t[o] = nil
+	end
+	for _, fn in retireHooks do
+		fn(o)
+	end
+end
+function host.isRemoved()
+	return false
+end
 local task, signal, heartbeat, run, clock, testTask, sleep, within, setSampler = scheduler()
 local workspace = game:GetService("Workspace")
 local players = game:GetService("Players")
@@ -86,9 +106,23 @@ method("HttpService", "JSONDecode", function(_, value)
 	return host.decode(value)
 end)
 
+local eventTables = {}
+host.onRetire(function(o)
+	for _, byInstance in eventTables do
+		local ev = byInstance[o]
+		if ev then
+			ev:disconnectAll()
+			byInstance[o] = nil
+		end
+	end
+end)
 local function eventProperty(class, name)
 	local byInstance = {}
+	table.insert(eventTables, byInstance)
 	property(class, name, function(self)
+		if host.isRemoved(self) then
+			return signal()
+		end
 		if not byInstance[self] then
 			byInstance[self] = signal()
 		end
@@ -170,12 +204,14 @@ end
 
 -- Allow server modules to register callbacks without connecting to Roblox.
 local function callbackProperty(class, name)
-	local callbacks = {}
+	local callbacks = host.instanceTable()
 	property(class, name, function(self)
 		return callbacks[self]
 	end)
 	host.setter(class, name, function(self, fn)
-		callbacks[self] = fn
+		if not host.isRemoved(self) then
+			callbacks[self] = fn
+		end
 	end)
 end
 callbackProperty("MarketplaceService", "ProcessReceipt")

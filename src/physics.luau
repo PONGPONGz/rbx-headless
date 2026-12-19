@@ -18,13 +18,7 @@ return function(host, env, world, heartbeat, signal)
 	function host.isRemoved(o)
 		return removed[o] ~= nil
 	end
-	local instanceTables = {}
-	local function instanceTable()
-		local t = {}
-		table.insert(instanceTables, t)
-		return t
-	end
-	host.instanceTable = instanceTable
+	local instanceTable = host.instanceTable
 	-- Strong keys: an instance in the tree may have no Luau references.
 	local signals = {}
 	local function changed(obj, key)
@@ -448,9 +442,7 @@ return function(host, env, world, heartbeat, signal)
 		end
 		retireSignals(o)
 		contacts[o] = nil
-		for _, t in instanceTables do
-			t[o] = nil
-		end
+		host.clearRetired(o)
 		drop(o)
 	end
 	function host.retireTree(root)

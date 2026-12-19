@@ -80,13 +80,49 @@ return function(host, env, heartbeat, signal)
 			end)
 		end
 	end
+	local stepEvents, stepConns, binds = {}, {}, {}
+	host.onRetire(function(o)
+		local conns = stepConns[o]
+		if conns then
+			for _, conn in conns do
+				conn:Disconnect()
+			end
+			stepConns[o] = nil
+		end
+		local events = stepEvents[o]
+		if events then
+			for _, ev in events do
+				ev:disconnectAll()
+			end
+			stepEvents[o] = nil
+		end
+		local list = binds[o]
+		if list then
+			for _, conn in list do
+				conn:Disconnect()
+			end
+			binds[o] = nil
+		end
+	end)
 	for _, name in { "RenderStepped", "PreRender", "PreSimulation", "PostSimulation", "Stepped" } do
-		local events = {}
 		property("RunService", name, function(service)
-			if not events[service] then
+			if host.isRemoved(service) then
+				return signal()
+			end
+			local events = stepEvents[service]
+			if not events then
+				events = {}
+				stepEvents[service] = events
+			end
+			if not events[name] then
 				local s = signal()
-				events[service] = s
-				heartbeat:Connect(function(dt)
+				events[name] = s
+				local conns = stepConns[service]
+				if not conns then
+					conns = {}
+					stepConns[service] = conns
+				end
+				conns[name] = heartbeat:Connect(function(dt)
 					if name == "Stepped" then
 						s:fire(env.time(), dt)
 					else
@@ -94,10 +130,9 @@ return function(host, env, heartbeat, signal)
 					end
 				end)
 			end
-			return events[service]
+			return events[name]
 		end)
 	end
-	local binds = {}
 	method("RunService", "UnbindFromRenderStep", function(service, key)
 		local list = binds[service]
 		if list and list[key] then
@@ -107,6 +142,9 @@ return function(host, env, heartbeat, signal)
 	end)
 	method("RunService", "BindToRenderStep", function(service, key, priority, fn)
 		assert(service:IsClient(), "BindToRenderStep requires a client")
+		if host.isRemoved(service) then
+			return
+		end
 		service:UnbindFromRenderStep(key)
 		binds[service] = binds[service] or {}
 		binds[service][key] = service.RenderStepped:Connect(fn)
@@ -227,8 +265,11 @@ return function(host, env, heartbeat, signal)
 	method("GuiService", "GetGuiInset", function()
 		return Vector2.zero, Vector2.zero
 	end)
-	local core = {}
+	local core = host.instanceTable()
 	method("StarterGui", "SetCoreGuiEnabled", function(s, key, value)
+		if host.isRemoved(s) then
+			return
+		end
 		core[s] = core[s] or {}
 		core[s][key] = value
 	end)
@@ -429,7 +470,7 @@ return function(host, env, heartbeat, signal)
 	end
 	method("MarketplaceService", "GetProductInfo", product)
 	method("MarketplaceService", "GetProductInfoAsync", product)
-	local pressed = {}
+	local pressed = host.instanceTable()
 	method("UserInputService", "IsKeyDown", function(s, key)
 		return (pressed[s] or {})[key] == true
 	end)
@@ -501,9 +542,12 @@ return function(host, env, heartbeat, signal)
 	method("UserInputService", "GetMouseDelta", function()
 		return headless.mouseDelta or Vector2.zero
 	end)
-	local actions = {}
+	local actions = host.instanceTable()
 	local order = 0
 	local function bind(s, name, fn, touch, priority, ...)
+		if host.isRemoved(s) then
+			return
+		end
 		actions[s] = actions[s] or {}
 		order += 1
 		actions[s][name] = { name = name, fn = fn, keys = { ... }, priority = priority, order = order }
@@ -624,8 +668,11 @@ return function(host, env, heartbeat, signal)
 			e:fire(data, sink)
 		end)
 	end
-	local ui = {}
+	local ui = host.instanceTable()
 	method("StarterGui", "SetCore", function(s, key, data)
+		if host.isRemoved(s) then
+			return
+		end
 		ui[s] = ui[s] or {}
 		ui[s][key] = data
 	end)
@@ -641,6 +688,9 @@ return function(host, env, heartbeat, signal)
 		return Vector2.new(math.min(limit.X, w), math.max(1, math.ceil(w / math.max(1, limit.X))) * height)
 	end)
 	method("TeleportService", "SetTeleportGui", function(s, gui)
+		if host.isRemoved(s) then
+			return
+		end
 		ui[s] = gui
 	end)
 	method("Workspace", "BulkMoveTo", function(_, parts, frames)
@@ -670,9 +720,12 @@ return function(host, env, heartbeat, signal)
 	method("Camera", "WorldToScreenPoint", project)
 	method("Camera", "ScreenPointToRay", unproject)
 	method("Camera", "ViewportPointToRay", unproject)
-	local seated = {}
+	local seated = host.instanceTable()
 	for _, class in { "Seat", "VehicleSeat" } do
 		method(class, "Sit", function(seat, h)
+			if host.isRemoved(seat) then
+				return
+			end
 			local old = seated[seat]
 			if old then
 				old.Sit = false
