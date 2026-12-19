@@ -1,6 +1,7 @@
 //! The parent owns a separate temporary directory per recording. Only expose
 //! completed artifacts, including those from tests that failed an assertion.
 mod render;
+use crate::text::Label;
 use anyhow::{Context, Result, bail, ensure};
 use clap::ValueEnum;
 use mlua::{Function, Lua, LuaSerdeExt, Table};
@@ -92,11 +93,48 @@ struct Part {
 #[derive(Serialize, Deserialize)]
 struct Surface {
     face: String,
-    image: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    image: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    canvas: Option<Canvas>,
     color: [f32; 3],
     opacity: f32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tile: Option<[f32; 4]>,
+}
+/// A 2D GUI canvas, used for both ScreenGui overlays and 3D SurfaceGui faces.
+#[derive(Serialize, Deserialize)]
+struct Canvas {
+    viewport: [f32; 2],
+    items: Vec<Layer>,
+}
+#[derive(Serialize, Deserialize)]
+struct Layer {
+    rect: [f32; 4],
+    clip: [f32; 4],
+    rotation: f32,
+    radius: f32,
+    color: [f32; 3],
+    opacity: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stroke: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    gradient: Option<Gradient>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    text: Option<Label>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    image: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    source: Option<[f32; 4]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mode: Option<String>,
+}
+#[derive(Serialize, Deserialize)]
+struct Gradient {
+    colors: Vec<[f32; 4]>,
+    alpha: Vec<[f32; 2]>,
+    rotation: f32,
+    offset: [f32; 2],
 }
 /// A BillboardGui. `size` is X scale, X offset, Y scale, Y offset.
 #[derive(Serialize, Deserialize)]
@@ -138,6 +176,8 @@ struct Perspective {
 struct Scene {
     parts: Vec<Part>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    screen: Option<Canvas>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     billboards: Option<Vec<Billboard>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     images: Option<Vec<ImageData>>,
@@ -175,6 +215,50 @@ impl ImageData {
     }
 }
 
+impl Canvas {
+    fn check(&self) -> Result<()> {
+        ensure!(
+            self.viewport
+                .iter()
+                .all(|v| v.is_finite() && (1.0..=1_000_000.).contains(v))
+                && self.items.len() <= 30000,
+            "Invalid screen dimensions or layer count"
+        );
+        for l in &self.items {
+            ensure!(
+                l.rect
+                    .iter()
+                    .chain(&l.clip)
+                    .chain(&l.color)
+                    .chain([&l.opacity, &l.rotation, &l.radius])
+                    .chain(l.stroke.iter())
+                    .chain(l.source.iter().flatten())
+                    .all(|v| v.is_finite())
+                    && l.rect[2] > 0.
+                    && l.rect[3] > 0.,
+                "Invalid UI layer"
+            );
+            if let Some(g) = &l.gradient {
+                ensure!(
+                    g.colors.len() >= 2
+                        && g.alpha.len() >= 2
+                        && g.rotation.is_finite()
+                        && g.offset
+                            .iter()
+                            .chain(g.colors.iter().flatten())
+                            .chain(g.alpha.iter().flatten())
+                            .all(|v| v.is_finite()),
+                    "Invalid gradient"
+                );
+            }
+            if let Some(t) = &l.text {
+                t.check()?;
+            }
+        }
+        Ok(())
+    }
+}
+
 impl Sample {
     fn check(&self, count: u32) -> Result<()> {
         ensure!(
@@ -206,6 +290,13 @@ impl Sample {
             );
             for d in p.decals.iter().flatten() {
                 ensure!(
+                    d.image.is_some() != d.canvas.is_some(),
+                    "Invalid surface source"
+                );
+                if let Some(canvas) = &d.canvas {
+                    canvas.check()?;
+                }
+                ensure!(
                     d.color
                         .iter()
                         .chain([&d.opacity])
@@ -216,6 +307,9 @@ impl Sample {
                     p.id
                 );
             }
+        }
+        if let Some(screen) = &s.screen {
+            screen.check()?;
         }
         let boards = s.billboards.as_deref().unwrap_or_default();
         ensure!(boards.len() <= 10000, "Too many billboards");
@@ -261,7 +355,9 @@ struct Output {
 impl Output {
     fn write(&mut self, mut sample: Sample) -> Result<()> {
         sample.check(self.count)?;
-        self.visible |= !sample.scene.parts.is_empty() || sample.scene.billboards.is_some();
+        self.visible |= !sample.scene.parts.is_empty()
+            || sample.scene.billboards.is_some()
+            || sample.scene.screen.is_some();
         match &mut self.sink {
             Sink::Replay(w) => {
                 let mut records = Vec::new();
@@ -341,10 +437,14 @@ impl Recorder {
                 }
                 Ok(())
             })?;
+            let canvas: Function = lua
+                .load(include_str!("canvas.luau"))
+                .set_name("@canvas")
+                .eval()?;
             lua.load(include_str!("capture.luau"))
                 .set_name("@capture")
                 .eval::<Function>()?
-                .call((host.clone(), emit, fps, mode == Mode::Image))
+                .call((host.clone(), emit, fps, mode == Mode::Image, canvas))
         };
         let stop = setup().map_err(|e| anyhow::anyhow!("{e}"))?;
         Ok(Self {

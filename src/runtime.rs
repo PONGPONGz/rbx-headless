@@ -203,6 +203,20 @@ fn initialize(lua: &Lua, game: Instance, args: &super::Args) -> mlua::Result<(Fu
         let (name, value) = item?;
         globals.set(name, value)?;
     }
+    // Lune's constructor ignores Roblox's optional parent argument.
+    lua.load(
+        r#"
+        local api = table.clone(Instance)
+        local new = api.new
+        function api.new(class, parent)
+            local obj = new(class)
+            if parent ~= nil then obj.Parent = parent end
+            return obj
+        end
+        Instance = table.freeze(api)
+    "#,
+    )
+    .exec()?;
     globals.set("game", instance_to_lua(lua, game)?)?;
     globals.set("require", Value::Nil)?;
     globals.set(
@@ -389,6 +403,13 @@ fn initialize(lua: &Lua, game: Instance, args: &super::Args) -> mlua::Result<(Fu
     crate::random::install(lua, &host)?;
     crate::encoding::install(lua, &host)?;
     crate::physics::install(lua, &host)?;
+    crate::text::install(lua, &host)?;
+    host.set(
+        "layout",
+        lua.load(include_str!("layout.luau"))
+            .set_name("@layout")
+            .eval::<Function>()?,
+    )?;
     host.set(
         "services",
         lua.load(include_str!("services.luau"))

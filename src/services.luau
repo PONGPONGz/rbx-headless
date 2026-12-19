@@ -49,6 +49,7 @@ return function(host, env, heartbeat, signal)
 			},
 			GuiButton = { "Activated", "MouseButton1Click", "MouseButton1Down", "MouseButton1Up", "MouseButton2Click" },
 			GuiObject = {
+				"TouchTap",
 				"SelectionLost",
 				"SelectionGained",
 				"MouseEnter",
@@ -63,6 +64,7 @@ return function(host, env, heartbeat, signal)
 				"InputChanged",
 				"JumpRequest",
 				"LastInputTypeChanged",
+				"TouchEnded",
 				"TouchTap",
 				"WindowFocused",
 				"WindowFocusReleased",
@@ -221,8 +223,13 @@ return function(host, env, heartbeat, signal)
 	method("ReplicatedFirst", "RemoveDefaultLoadingScreen", function(self)
 		self:SetAttribute("LoadingScreenRemoved", true)
 	end)
+	local ui = host.layout(headless, host)
+	host.ui = ui
 	method("GuiService", "GetGuiInset", function()
-		return Vector2.zero, Vector2.zero
+		return ui.inset(), Vector2.zero
+	end)
+	method("BadgeService", "UserHasBadgeAsync", function()
+		error("Badge ownership is unavailable in headless sessions")
 	end)
 	local core = {}
 	method("StarterGui", "SetCoreGuiEnabled", function(s, key, value)
@@ -248,22 +255,6 @@ return function(host, env, heartbeat, signal)
 		MouseIconEnabled = true,
 		PreferredInput = Enum.PreferredInput.KeyboardAndMouse,
 	}
-	local function layout(obj, size)
-		if obj:IsA("LayerCollector") then
-			return if size then headless.viewport or Vector2.new(1280, 720) else Vector2.zero
-		end
-		if not obj:IsA("GuiObject") or not obj.Parent then
-			return Vector2.zero
-		end
-		local parentSize = layout(obj.Parent, true)
-		local value = if size then obj.Size else obj.Position
-		local delta =
-			Vector2.new(parentSize.X * value.X.Scale + value.X.Offset, parentSize.Y * value.Y.Scale + value.Y.Offset)
-		if size then
-			return delta
-		end
-		return layout(obj.Parent, false) + delta - obj.AnchorPoint * layout(obj, true)
-	end
 	method("BasePart", "GetVelocityAtPosition", function(p, point)
 		return p.AssemblyLinearVelocity + p.AssemblyAngularVelocity:Cross(point - p.AssemblyCenterOfMass)
 	end)
@@ -337,6 +328,18 @@ return function(host, env, heartbeat, signal)
 		end
 	end
 	function host.default(obj, k)
+		if k == "GamepadCursorEnabled" and obj.ClassName == "GamepadService" then
+			return false
+		end
+		if k == "LocaleId" and obj.ClassName == "Player" then
+			return "en-us"
+		end
+		if k == "PreferredTransparency" and obj.ClassName == "GuiService" then
+			return 1
+		end
+		if k == "TopbarInset" and obj.ClassName == "GuiService" then
+			return Rect.new(0, 0, ui.viewport().X, ui.inset().Y)
+		end
 		local ref = contentRefs[obj] and contentRefs[obj][if k == "TextureContent" then "ColorMapContent" else k]
 		if ref then
 			return ref
@@ -389,11 +392,20 @@ return function(host, env, heartbeat, signal)
 			return Vector3.zero
 		end
 		if k == "ViewportSize" and obj.ClassName == "Camera" then
-			return headless.viewport or Vector2.new(1280, 720)
+			return ui.viewport()
+		end
+		if k == "AbsoluteContentSize" and (obj:IsA("UIListLayout") or obj:IsA("UIGridLayout")) then
+			host.limit("approximateLayout")
+			return ui.box(obj).size
+		end
+		if k == "TextBounds" and ui.isText(obj) then
+			host.limit("estimatedText")
+			return ui.textBounds(obj)
 		end
 		if (k == "AbsoluteSize" or k == "AbsolutePosition") and obj:IsA("GuiBase2d") then
 			host.limit("approximateLayout")
-			return layout(obj, k == "AbsoluteSize")
+			local box = ui.box(obj)
+			return if k == "AbsoluteSize" then box.size else box.pos
 		end
 		if k == "RequestQueueSize" and obj.ClassName == "ContentProvider" then
 			return 0
@@ -459,6 +471,10 @@ return function(host, env, heartbeat, signal)
 		prompt.Triggered:fire(player)
 		game:GetService("ProximityPromptService").PromptTriggered:fire(prompt, player)
 	end
+	local fetchStatus = {}
+	method("ContentProvider", "GetAssetFetchStatus", function(_, id)
+		return if (headless.preloaded or {})[id] then Enum.AssetFetchStatus.Success else fetchStatus[id] or Enum.AssetFetchStatus.None
+	end)
 	method("ContentProvider", "PreloadAsync", function(_, objects, callback)
 		for _, item in objects do
 			local id = tostring(item)
@@ -466,8 +482,9 @@ return function(host, env, heartbeat, signal)
 			if not ready then
 				host.limit("unavailableContent")
 			end
+			fetchStatus[id] = if ready then Enum.AssetFetchStatus.Success else Enum.AssetFetchStatus.Failure
 			if callback then
-				callback(id, if ready then Enum.AssetFetchStatus.Success else Enum.AssetFetchStatus.Failure)
+				callback(id, fetchStatus[id])
 			end
 		end
 	end)

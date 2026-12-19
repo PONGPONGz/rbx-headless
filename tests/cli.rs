@@ -925,3 +925,92 @@ fn zstd_reads_every_frame_and_rejects_corrupt_data() {
         assert(#unpack(body .. "/g==") == 620)"#;
     run(&["--empty", "-e", src], 0);
 }
+
+#[test]
+fn topbar_alias_repair_is_scoped_and_preserves_existing_methods() {
+    run(
+        &[
+            "--empty",
+            "-e",
+            r#"
+        local root=Instance.new("Folder")
+        local packages=Instance.new("Folder",root)
+        packages.Name="Packages"
+        local module=Instance.new("ModuleScript",packages)
+        module.Name="Janitor"
+        module.Source=[[return {ClassName="Janitor",__index={Clean=function() end,Add=function() end,add=function() end}}]]
+        root.Name="Other"
+        assert(require(module).__index.clean==nil)
+        root.Name="TopbarPlus"
+        local copy=module:Clone()
+        copy.Parent=packages
+        local methods=require(copy).__index
+        assert(methods.clean==methods.Clean and methods.add~=methods.Add)
+        assert(headless.limits.topbarJanitorAlias==1)
+    "#,
+        ],
+        0,
+    );
+}
+
+#[test]
+fn ui_and_service_shims_cover_success_and_failure() {
+    run(
+        &[
+            "--empty",
+            "-e",
+            r#"
+        local guiService = game:GetService("GuiService")
+        local top, bottom = guiService:GetGuiInset()
+        assert(top == Vector2.new(0, 58) and bottom == Vector2.zero)
+        assert(guiService.TopbarInset == Rect.new(0, 0, 1280, 58))
+        assert(guiService.PreferredTransparency == 1)
+        headless.guiInset = Vector2.new(0, 36)
+        headless.viewport = Vector2.new(800, 600)
+        assert(guiService:GetGuiInset() == Vector2.new(0, 36))
+        assert(guiService.TopbarInset == Rect.new(0, 0, 800, 36))
+
+        assert(game:GetService("GamepadService").GamepadCursorEnabled == false)
+        assert(game:GetService("Players"):GetPlayers()[1].LocaleId == "en-us")
+
+        local ok, err = pcall(function()
+            game:GetService("BadgeService"):UserHasBadgeAsync(1, 123)
+        end)
+        assert(not ok and tostring(err):find("Badge ownership is unavailable", 1, true))
+
+        local cp = game:GetService("ContentProvider")
+        assert(cp:GetAssetFetchStatus("rbxassetid://1") == Enum.AssetFetchStatus.None)
+        headless.preloaded = { ["rbxassetid://1"] = true }
+        local seen = {}
+        cp:PreloadAsync({ "rbxassetid://1", "rbxassetid://2" }, function(id, status)
+            seen[id] = status
+        end)
+        assert(seen["rbxassetid://1"] == Enum.AssetFetchStatus.Success)
+        assert(seen["rbxassetid://2"] == Enum.AssetFetchStatus.Failure)
+        assert(cp:GetAssetFetchStatus("rbxassetid://1") == Enum.AssetFetchStatus.Success)
+        assert(cp:GetAssetFetchStatus("rbxassetid://2") == Enum.AssetFetchStatus.Failure)
+        assert(headless.limits.unavailableContent == 1)
+
+        local frame = Instance.new("Frame")
+        local uis = game:GetService("UserInputService")
+        local hits = 0
+        local conn = frame.TouchTap:Connect(function()
+            hits += 1
+        end)
+        local uisConn = uis.TouchEnded:Connect(function()
+            hits += 10
+        end)
+        frame.TouchTap:fire()
+        uis.TouchEnded:fire()
+        assert(hits == 11 and conn.Connected and uisConn.Connected)
+        conn:Destroy()
+        uisConn:Destroy()
+        assert(not conn.Connected and not uisConn.Connected)
+        frame.TouchTap:fire()
+        uis.TouchEnded:fire()
+        assert(hits == 11)
+    "#,
+        ],
+        0,
+    );
+}

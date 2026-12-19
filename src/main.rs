@@ -6,6 +6,7 @@ mod physics;
 mod random;
 mod runtime;
 mod supervisor;
+mod text;
 
 use anyhow::{Context, Result, ensure};
 use clap::Parser;

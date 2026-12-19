@@ -121,8 +121,9 @@ function headless.join(id, name)
 	player.UserId = id
 	player.Name = name or ("Player" .. id)
 	player.DisplayName = player.Name
+	Instance.new("PlayerGui", player)
 	if host.playing then
-		for _, class in { "PlayerGui", "Backpack", "StarterGear" } do
+		for _, class in { "Backpack", "StarterGear" } do
 			Instance.new(class).Parent = player
 		end
 		for _, o in game:GetService("StarterGui"):GetChildren() do
@@ -282,6 +283,32 @@ if host.plain then
 	host.plain.print = shared.print
 end
 local server = { cache = {}, loading = {}, globals = host.plain or shared }
+-- TopbarPlus 3.5 adds aliases while traversing the same table. Rehashing
+-- during iteration can skip methods, so fill only missing aliases.
+local function restoreTopbarAliases(module, janitor)
+	if module.Name ~= "Janitor" or type(janitor) ~= "table" or rawget(janitor, "ClassName") ~= "Janitor" then
+		return
+	end
+	local packages = module.Parent
+	local library = packages and packages.Parent
+	if not library or packages.Name ~= "Packages" or library.Name:lower() ~= "topbarplus" then
+		return
+	end
+	local methods = rawget(janitor, "__index")
+	if type(methods) ~= "table" or table.isfrozen(methods) then
+		return
+	end
+	for key, value in next, table.clone(methods) do
+		if type(key) == "string" and type(value) == "function" then
+			local alias = key:sub(1, 1):lower() .. key:sub(2)
+			if methods[alias] == nil then
+				methods[alias] = value
+				host.limit("topbarJanitorAlias")
+			end
+		end
+	end
+end
+
 local function compile(src, name, script, path, isTest, context)
 	context = context or server
 	local cache, loading = context.cache, context.loading
@@ -315,6 +342,9 @@ local function compile(src, name, script, path, isTest, context)
 			error(label .. ": " .. tostring(result[2]), 2)
 		end
 		assert(result.n == 2 and result[2] ~= nil, label .. " must return one non-nil value")
+		if module then
+			restoreTopbarAliases(module, result[2])
+		end
 		cache[key] = result[2]
 		return result[2]
 	end

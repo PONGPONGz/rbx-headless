@@ -86,6 +86,7 @@ return function()
 					table.remove(listeners, index)
 				end
 			end
+			c.Destroy = c.Disconnect
 			table.insert(listeners, c)
 			return c
 		end
