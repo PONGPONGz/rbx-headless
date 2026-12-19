@@ -1,206 +1,14 @@
 //! 2D GUI canvas compositing for ScreenGui overlays and 3D SurfaceGui faces.
-use super::super::{Canvas, Label};
+use super::super::Canvas;
 use super::{H, Texture, W, mix, pick};
-use cosmic_text::{
-    Attrs, Buffer, Color, Family, FontSystem, Metrics, Shaping, SwashCache, Weight, Wrap,
-};
 use glam::{Vec2, Vec3, vec2, vec3};
-use std::{cell::RefCell, collections::HashMap};
-
-struct Fonts {
-    system: FontSystem,
-    cache: SwashCache,
-    has_montserrat: bool,
-}
-thread_local! {
-    static FONTS: RefCell<Option<Fonts>> = const { RefCell::new(None) };
-}
-fn with_fonts<R>(f: impl FnOnce(&mut Fonts) -> R) -> R {
-    FONTS.with(|cell| f(cell.borrow_mut().get_or_insert_with(Fonts::new)))
-}
-
-struct Mask {
-    size: Vec2,
-    pixels: Vec<u8>,
-}
-impl Mask {
-    fn get(&self, p: Vec2) -> f32 {
-        if p.min_element() < 0. || p.x >= self.size.x || p.y >= self.size.y {
-            return 0.;
-        }
-        self.pixels[p.y as usize * self.size.x as usize + p.x as usize] as f32 / 255.
-    }
-}
-impl Fonts {
-    fn new() -> Self {
-        let mut system = FontSystem::new();
-        if let Some(dir) = crate::native::fonts_dir() {
-            for face in ["Regular", "Medium", "Bold", "Black"] {
-                let _ = system
-                    .db_mut()
-                    .load_font_file(dir.join(format!("Montserrat-{face}.ttf")));
-            }
-            for face in ["FredokaOne", "PressStart2P"] {
-                let _ = system
-                    .db_mut()
-                    .load_font_file(dir.join(format!("{face}-Regular.ttf")));
-            }
-        }
-        // fontdb's default sans-serif name is not installed on every platform.
-        for name in ["Arial", "Liberation Sans", "DejaVu Sans", "Noto Sans"] {
-            if system
-                .db()
-                .faces()
-                .any(|face| face.families.iter().any(|f| f.0 == name))
-            {
-                system.db_mut().set_sans_serif_family(name);
-                break;
-            }
-        }
-        let has_montserrat = system
-            .db()
-            .faces()
-            .any(|f| f.families.iter().any(|n| n.0 == "Montserrat"));
-        Self {
-            system,
-            cache: SwashCache::new(),
-            has_montserrat,
-        }
-    }
-    fn shape(&mut self, label: &Label, size: Vec2) -> (Buffer, Vec2) {
-        let font = &label.font;
-        let montserrat =
-            self.has_montserrat && (font.contains("Gotham") || font.contains("Montserrat"));
-        let symbols = !label.value.is_empty()
-            && label
-                .value
-                .chars()
-                .all(|c| matches!(c, '\u{2190}'..='\u{21ff}' | '\u{25a0}'..='\u{25ff}'));
-        let family = if symbols && cfg!(windows) {
-            Family::Name("Segoe UI Symbol")
-        } else if font.contains("Arcade") || font.contains("PressStart2P") {
-            Family::Name("Press Start 2P")
-        } else if font.contains("Fredoka") {
-            Family::Name("Fredoka One")
-        } else if montserrat {
-            Family::Name("Montserrat")
-        } else if font.contains("Code") || font.contains("Mono") {
-            Family::Monospace
-        } else if font.contains("Antique") || font.contains("Bodoni") {
-            Family::Serif
-        } else {
-            Family::SansSerif
-        };
-        let bold = ["Bold", "Black", "Heavy", "Semibold"]
-            .iter()
-            .any(|s| font.contains(s));
-        let attrs =
-            Attrs::new()
-                .family(family)
-                .weight(if bold { Weight::BOLD } else { Weight::NORMAL });
-        let mut lo = label.min.clamp(1., 512.);
-        let mut hi = label.max.clamp(lo, 512.);
-        // Calibrated against the Studio capture of examples/ui.test.luau at 15-38 px.
-        let em = if montserrat || font.contains("Fredoka") {
-            0.84
-        } else {
-            1.
-        };
-        let line = label.line.clamp(0.1, 10.);
-        let metrics = |px: f32| Metrics::new(px * em, px * 1.15 * line);
-        let px = label.size.clamp(lo, hi);
-        let mut buffer = Buffer::new(&mut self.system, metrics(px));
-        let mut buf = buffer.borrow_with(&mut self.system);
-        buf.set_size(Some(size.x), None);
-        buf.set_wrap(if label.wrap {
-            Wrap::WordOrGlyph
-        } else {
-            Wrap::None
-        });
-        buf.set_text(&label.value, &attrs, Shaping::Advanced);
-        if label.scaled {
-            for _ in 0..10 {
-                if lo >= hi {
-                    break;
-                }
-                let mid = ((lo + hi) * 0.5).ceil();
-                buf.set_metrics(metrics(mid));
-                if buf
-                    .layout_runs()
-                    .all(|r| r.line_w <= size.x && r.line_top + r.line_height <= size.y)
-                {
-                    lo = mid
-                } else {
-                    hi = (mid - 1.).max(lo)
-                }
-            }
-            buf.set_metrics(metrics(lo));
-        }
-        let bounds = buf.layout_runs().fold(Vec2::ZERO, |v, r| {
-            v.max(vec2(r.line_w, r.line_top + r.line_height))
-        });
-        (buffer, bounds)
-    }
-    fn mask(&mut self, label: &Label, size: Vec2) -> Mask {
-        let size = size.ceil().min(vec2(4096., 4096.)).max(Vec2::ONE);
-        let (buffer, bounds) = self.shape(label, size);
-        let height = bounds.y;
-        let dy = match label.align_y.as_str() {
-            "Top" => 0.,
-            "Bottom" => size.y - height,
-            _ => (size.y - height) * 0.5,
-        };
-        let mut mask = Mask {
-            size,
-            pixels: vec![0; (size.x * size.y) as usize],
-        };
-        for run in buffer.layout_runs() {
-            let dx = match label.align_x.as_str() {
-                "Left" => 0.,
-                "Right" => size.x - run.line_w,
-                _ => (size.x - run.line_w) * 0.5,
-            };
-            for glyph in run.glyphs {
-                let physical = glyph.physical((dx, dy + run.line_y), 1.);
-                self.cache.with_pixels(
-                    &mut self.system,
-                    physical.cache_key,
-                    Color::rgb(255, 255, 255),
-                    |x, y, c| {
-                        let (x, y) = (x + physical.x, y + physical.y);
-                        if x >= 0 && y >= 0 && x < size.x as i32 && y < size.y as i32 {
-                            let at = y as usize * size.x as usize + x as usize;
-                            mask.pixels[at] = mask.pixels[at].max(c.a());
-                        }
-                    },
-                );
-            }
-        }
-        mask
-    }
-}
+use std::collections::HashMap;
 
 fn sample<const N: usize>(keys: &[[f32; N]], t: f32) -> [f32; N] {
     let i = keys.partition_point(|k| k[0] < t).clamp(1, keys.len() - 1);
     let (a, b) = (keys[i - 1], keys[i]);
     let f = ((t - a[0]) / (b[0] - a[0]).max(0.00001)).clamp(0., 1.);
     std::array::from_fn(|j| a[j] + (b[j] - a[j]) * f)
-}
-
-pub(crate) fn install_measure(lua: &mlua::Lua, host: &mlua::Table) -> mlua::Result<()> {
-    use mlua::LuaSerdeExt;
-    host.set(
-        "measure",
-        lua.create_function(|lua, (value, w, h): (mlua::Value, f32, f32)| {
-            let label: Label = lua.from_value(value)?;
-            if !w.is_finite() || !h.is_finite() || label.check().is_err() {
-                return Err(mlua::Error::runtime("Invalid text metrics"));
-            }
-            let size = vec2(w, h).ceil().clamp(Vec2::ONE, Vec2::splat(4096.));
-            let (_, bounds) = with_fonts(|f| f.shape(&label, size));
-            Ok((bounds.x.ceil(), bounds.y.ceil()))
-        })?,
-    )
 }
 
 impl Canvas {
@@ -283,7 +91,7 @@ impl Canvas {
                 }
                 None => None,
             };
-            let mask = l.text.as_ref().map(|t| with_fonts(|f| f.mask(t, size)));
+            let mask = l.text.as_ref().map(|t| crate::text::mask(t, size));
             let outline = l.text.as_ref().and_then(|t| t.outline.as_ref()).map(|o| {
                 let width = o.width.clamp(0., 16.);
                 let offsets: [Vec2; 12] = std::array::from_fn(|k| {

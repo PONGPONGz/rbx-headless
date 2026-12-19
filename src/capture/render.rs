@@ -5,7 +5,6 @@ use super::{Billboard, ImageData, Item, Part, Sample, Scene, Surface};
 mod canvas;
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
-pub(crate) use canvas::install_measure;
 use glam::{Mat3, Vec2, Vec3, Vec4, vec2, vec3, vec4};
 use std::{
     collections::HashMap,

@@ -1,10 +1,10 @@
 //! The parent owns a separate temporary directory per recording. Only expose
 //! completed artifacts, including those from tests that failed an assertion.
 mod render;
+use crate::text::Label;
 use anyhow::{Context, Result, bail, ensure};
 use clap::ValueEnum;
 use mlua::{Function, Lua, LuaSerdeExt, Table};
-pub(crate) use render::install_measure;
 use serde::{Deserialize, Serialize};
 use std::{
     cell::RefCell,
@@ -136,27 +136,6 @@ struct Gradient {
     rotation: f32,
     offset: [f32; 2],
 }
-#[derive(Serialize, Deserialize)]
-struct TextOutline {
-    width: f32,
-    color: [f32; 3],
-    opacity: f32,
-}
-#[derive(Serialize, Deserialize)]
-struct Label {
-    value: String,
-    font: String,
-    size: f32,
-    scaled: bool,
-    wrap: bool,
-    align_x: String,
-    align_y: String,
-    line: f32,
-    min: f32,
-    max: f32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    outline: Option<TextOutline>,
-}
 /// A BillboardGui. `size` is X scale, X offset, Y scale, Y offset.
 #[derive(Serialize, Deserialize)]
 struct Billboard {
@@ -231,25 +210,6 @@ impl ImageData {
         ensure!(
             (1..=1024).contains(&self.width) && (1..=1024).contains(&self.height),
             "Invalid image size"
-        );
-        Ok(())
-    }
-}
-
-impl Label {
-    fn check(&self) -> Result<()> {
-        ensure!(
-            self.value.len() <= 65536
-                && [self.min, self.max, self.line, self.size]
-                    .iter()
-                    .all(|v| v.is_finite())
-                && self.outline.as_ref().is_none_or(|o| {
-                    [o.width, o.opacity]
-                        .iter()
-                        .chain(&o.color)
-                        .all(|v| v.is_finite())
-                }),
-            "Invalid text"
         );
         Ok(())
     }

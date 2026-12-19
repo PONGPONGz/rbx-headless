@@ -227,7 +227,6 @@ fn initialize(lua: &Lua, game: Instance, args: &super::Args) -> mlua::Result<(Fu
         })?,
     )?;
     let host = lua.create_table()?;
-    crate::capture::install_measure(lua, &host)?;
     if let Some(root) = &args.assets {
         let files = local_models(root).map_err(Error::external)?;
         host.set(
@@ -404,6 +403,7 @@ fn initialize(lua: &Lua, game: Instance, args: &super::Args) -> mlua::Result<(Fu
     crate::random::install(lua, &host)?;
     crate::encoding::install(lua, &host)?;
     crate::physics::install(lua, &host)?;
+    crate::text::install(lua, &host)?;
     host.set(
         "layout",
         lua.load(include_str!("layout.luau"))
