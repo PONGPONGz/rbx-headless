@@ -198,12 +198,99 @@ return function(headless, host)
 		end
 		return cache[obj]
 	end
+	local function contains(entry, point)
+		local clip = entry.clip
+		if point.X < clip[1] or point.Y < clip[2] or point.X >= clip[3] or point.Y >= clip[4] then
+			return false
+		end
+		local d = point - entry.center
+		local c, s = math.cos(math.rad(entry.angle)), math.sin(math.rad(entry.angle))
+		local half = entry.box.size * 0.5
+		return math.abs(c * d.X + s * d.Y) <= half.X
+			and math.abs(c * d.Y - s * d.X) <= half.Y
+			and half.X > 0
+			and half.Y > 0
+	end
+
+	local function sort(entries)
+		table.sort(entries, function(a, b)
+			if a.z == b.z then
+				return a.index < b.index
+			end
+			return a.z < b.z
+		end)
+	end
+	local function walk(root, visitEntry)
+		local cache, canvases = {}, {}
+		if root:IsA("SurfaceGui") then
+			table.insert(canvases, { obj = root })
+		else
+			for i, g in root:GetDescendants() do
+				if g:IsA("ScreenGui") and g.Enabled and g:FindFirstAncestorOfClass("PlayerGui") then
+					table.insert(canvases, { obj = g, z = g.DisplayOrder, index = i })
+				end
+			end
+		end
+		sort(canvases)
+		local function visit(parent, clip, angle, center, pivot, entries, global)
+			local children = {}
+			for i, g in parent:GetChildren() do
+				if g:IsA("GuiObject") and g.Visible then
+					table.insert(children, { obj = g, z = g.ZIndex, index = i })
+				end
+			end
+			if not global then
+				sort(children)
+			end
+			for _, entry in children do
+				local g = entry.obj
+				local b = layout(g, cache)
+				local mid = b.pos + b.size * 0.5
+				local d = mid - pivot
+				local c, s = math.cos(math.rad(angle)), math.sin(math.rad(angle))
+				entry.center = center + Vector2.new(c * d.X - s * d.Y, s * d.X + c * d.Y)
+				entry.angle = angle + g.Rotation
+				entry.box, entry.clip, entry.index = b, clip, #entries + 1
+				table.insert(entries, entry)
+				local bounds = clip
+				local turn = entry.angle % 360
+				if g.ClipsDescendants and (turn < 1e-4 or turn > 360 - 1e-4) then
+					local half = b.size * 0.5
+					local p, e = entry.center - half, entry.center + half
+					bounds = {
+						math.max(clip[1], p.X),
+						math.max(clip[2], p.Y),
+						math.min(clip[3], e.X),
+						math.min(clip[4], e.Y),
+					}
+				end
+				visit(g, bounds, entry.angle, entry.center, mid, entries, global)
+			end
+		end
+		local viewport
+		for _, canvas in canvases do
+			local g = canvas.obj
+			viewport = layout(g, cache).viewport
+			local entries = {}
+			local global = g.ZIndexBehavior.Name == "Global"
+			visit(g, { 0, 0, viewport.X, viewport.Y }, 0, Vector2.zero, Vector2.zero, entries, global)
+			if global then
+				sort(entries)
+			end
+			for _, entry in entries do
+				visitEntry(entry)
+			end
+		end
+		return viewport
+	end
 	local function textBounds(obj)
 		local b = layout(obj)
 		return V(host.measure(label(obj, b.scale), b.size.X, b.size.Y))
 	end
 	return {
 		box = layout,
+		walk = walk,
+		contains = contains,
 		label = label,
 		textBounds = textBounds,
 		isText = isText,

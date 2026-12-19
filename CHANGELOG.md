@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Simulate mouse and touch input with `headless.tap`, `headless.pointer`, `headless.scroll` and the MCP tool `simulate_pointer`. Button taps check capture order and visibility. Screen camera coordinates now account for the GUI inset.
+
 - Filter Roblox and GitHub credentials from child processes and add an optional PowerShell 7 launcher for the CLI.
 - Remove the upstream update check and installation workflow from the agent skill. Existing copies need manual replacement.
 - Run client sprite code headless: `EncodingService` base64 and Zstd decompression, and `EditableImage` pixel buffers.

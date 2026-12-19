@@ -52,4 +52,6 @@ Version 0.3+ supports scene capture. If both a scene and a simulated movie are r
 
 ## Active MCP sessions
 
+Test a reachable control with `headless.tap(player, button)` using the button from `headless.clientGame(player)`. For a capture point use `headless.tap(player, Vector2.new(120, 98))`. Call `simulate_pointer` over MCP with `{"session":"server-1","userId":1,"action":"tap","x":120,"y":98}` or replace x and y with a client button path. Use the actual session and user IDs. For a drag send down, move and up in order. Mouse is the default. Specify `"device":"touch"` on each touch step. Use scroll with a signed amount for the mouse wheel. Assert the resulting game state.
+
 Launch MCP with `--capture-dir DIR` to allow recording. Call `set_capture` with `{"session":"server-1","mode":"replay"}` or `"render"` only when requested, using the real ID. Run the requested actions and advance virtual time. Switching modes saves the prior file at `saved.path`. Set `"off"` to finish before restoring or disconnecting. Native recording is a separate CLI command.

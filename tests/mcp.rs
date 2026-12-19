@@ -65,6 +65,68 @@ impl Drop for Agent {
     }
 }
 #[test]
+fn pointer_actions_reach_client_controls_and_world() {
+    let mut a = Agent::start();
+    let s = a.call("start_server", json!({}))["session"].clone();
+    a.call(
+        "spawn_player",
+        json!({"session":s,"userId":42,"name":"River"}),
+    );
+    a.call(
+        "execute_luau",
+        json!({"session":s,"userId":42,"code":r#"
+        local gui = Instance.new("ScreenGui", game.Players.LocalPlayer.PlayerGui)
+        local b = Instance.new("TextButton", gui)
+        b.Size = UDim2.fromOffset(100, 50)
+        _G.events = {}
+        b.Activated:Connect(function(i) table.insert(_G.events, i.UserInputType.Name) end)
+        game:GetService("UserInputService").InputChanged:Connect(function(i)
+            table.insert(_G.events, i.Position.Z)
+        end)
+    "#}),
+    );
+    for amount in [-1_000_000_001, 1_000_000_001] {
+        let invalid = a.request(
+            "tools/call",
+            json!({"name":"simulate_pointer","arguments":{
+                "session":s,"userId":42,"action":"scroll","x":0,"y":0,"amount":amount
+            }}),
+        );
+        assert_eq!(invalid["error"]["code"], -32602);
+    }
+    let rejected = a.request(
+        "tools/call",
+        json!({"name":"simulate_pointer","arguments":{
+            "session":s,"userId":42,"action":"scroll","device":"touch","x":0,"y":0,"amount":1
+        }}),
+    );
+    assert_eq!(rejected["result"]["isError"], true);
+    assert!(
+        rejected["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Scroll requires mouse")
+    );
+    for mut args in [
+        json!({"action":"tap","path":"Players.River.PlayerGui.ScreenGui.TextButton","device":"touch"}),
+        json!({"action":"tap","x":50,"y":83}),
+        json!({"action":"down","x":50,"y":83}),
+        json!({"action":"move","x":300,"y":300}),
+        json!({"action":"up","x":300,"y":300}),
+        json!({"action":"scroll","x":300,"y":300,"amount":-1}),
+    ] {
+        args["session"] = s.clone();
+        args["userId"] = json!(42);
+        a.call("simulate_pointer", args);
+    }
+    let r = a.call(
+        "execute_luau",
+        json!({"session":s,"userId":42,"code":"return _G.events"}),
+    );
+    assert_eq!(r["value"], json!(["Touch", "MouseButton1", 0, -1]));
+}
+
+#[test]
 fn tools_session_isolation_remote_actions_and_restore() {
     let mut a = Agent::start();
     assert_eq!(
@@ -72,7 +134,7 @@ fn tools_session_isolation_remote_actions_and_restore() {
             .as_array()
             .unwrap()
             .len(),
-        17
+        18
     );
     let bad = a.request(
         "tools/call",

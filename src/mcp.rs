@@ -89,6 +89,15 @@ fn tools() -> Vec<Value> {
         json!({"userId":id,"path":text,"args":{"type":"array"}}),
         &["userId", "path"],
     );
+    let signed = json!({"type":"number","minimum":-1e9,"maximum":1e9});
+    add(
+        "simulate_pointer",
+        "Send down, move, up, tap or scroll to one client. Use capture pixels x,y or a client GuiButton path for tap. Scroll requires a signed amount and mouse.",
+        json!({"userId":id,"action":{"type":"string","enum":["down","move","up","tap","scroll"],"maxLength":6},
+        "device":{"type":"string","enum":["mouse","touch"],"maxLength":5,"default":"mouse"},
+        "x":signed,"y":signed,"amount":signed,"path":text}),
+        &["userId", "action"],
+    );
     add(
         "configure_datastore",
         "Change simulated DataStore faults. Latency is in ms, outage in seconds from now, budget in requests per minute (0 unlimited).",
@@ -151,8 +160,7 @@ fn validate(schema: &Value, input: &Value) -> Result<()> {
                 .as_array()
                 .is_some_and(|a| spec["items"].is_null() || a.iter().all(Value::is_string)),
             Some("integer" | "number") => v.as_f64().is_some_and(|n| {
-                n >= 0.0
-                    && (spec["type"] != "integer" || v.is_u64())
+                (spec["type"] != "integer" || v.is_u64())
                     && n >= spec["minimum"].as_f64().unwrap_or(0.0)
                     && n <= spec["maximum"].as_f64().unwrap_or(f64::MAX)
             }),

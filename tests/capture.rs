@@ -404,6 +404,45 @@ fn replay_holds_several_large_images() {
 }
 
 #[test]
+fn pointer_center_matches_capture_and_screen_ray() {
+    let tmp = tempfile::tempdir().unwrap();
+    let src = r#"
+        headless.viewport = Vector2.new(800, 500)
+        local p = game.Players.Player1
+        local world = headless.clientGame(p)
+        local gui = Instance.new("ScreenGui", world.Players.LocalPlayer.PlayerGui)
+        local b = Instance.new("TextButton", gui)
+        b.Position = UDim2.fromScale(0.5, 0.5)
+        b.Size = UDim2.fromOffset(100, 50)
+        local uis = world:GetService("UserInputService")
+        local point
+        b.Activated:Connect(function(i) point = i.Position end)
+        headless.tap(p, b)
+        local pixel = b.AbsolutePosition + b.AbsoluteSize / 2
+        assert(pixel == Vector2.new(450, 304) and uis:GetMouseLocation() == pixel)
+        assert(point == Vector3.new(450, 246, 0))
+        local cam = world.Workspace.CurrentCamera
+        local ray = cam:ScreenPointToRay(point.X, point.Y)
+        assert(ray.Direction == cam:ViewportPointToRay(pixel.X, pixel.Y).Direction)
+        local screen = cam:WorldToScreenPoint(ray.Origin + ray.Direction * 10)
+        assert(math.abs(screen.X - point.X) + math.abs(screen.Y - point.Y) < 0.001)
+    "#;
+    let r = run(
+        tmp.path(),
+        &["--capture", "replay", "--capture-player", "1", "-e", src],
+        true,
+    );
+    let replay = fs::read_to_string(path(&r)).unwrap();
+    let frame: Value = serde_json::from_str(replay.lines().last().unwrap()).unwrap();
+    let screen = &frame["scene"]["screen"];
+    assert_eq!(screen["viewport"], serde_json::json!([800.0, 500.0]));
+    assert_eq!(
+        screen["items"][0]["rect"],
+        serde_json::json!([450.0, 304.0, 100.0, 50.0])
+    );
+}
+
+#[test]
 fn screen_layout_and_compositing() {
     let tmp = tempfile::tempdir().unwrap();
     let src = format!(

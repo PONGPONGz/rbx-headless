@@ -411,6 +411,12 @@ fn initialize(lua: &Lua, game: Instance, args: &super::Args) -> mlua::Result<(Fu
             .eval::<Function>()?,
     )?;
     host.set(
+        "pointer",
+        lua.load(include_str!("pointer.luau"))
+            .set_name("@pointer")
+            .eval::<Function>()?,
+    )?;
+    host.set(
         "services",
         lua.load(include_str!("services.luau"))
             .set_name("@services")
