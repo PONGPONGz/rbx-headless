@@ -198,6 +198,20 @@ return function(headless, host)
 		end
 		return cache[obj]
 	end
+	local function contains(entry, point)
+		local clip = entry.clip
+		if point.X < clip[1] or point.Y < clip[2] or point.X >= clip[3] or point.Y >= clip[4] then
+			return false
+		end
+		local d = point - entry.center
+		local c, s = math.cos(math.rad(entry.angle)), math.sin(math.rad(entry.angle))
+		local half = entry.box.size * 0.5
+		return math.abs(c * d.X + s * d.Y) <= half.X
+			and math.abs(c * d.Y - s * d.X) <= half.Y
+			and half.X > 0
+			and half.Y > 0
+	end
+
 	local function sort(entries)
 		table.sort(entries, function(a, b)
 			if a.z == b.z then
@@ -276,6 +290,7 @@ return function(headless, host)
 	return {
 		box = layout,
 		walk = walk,
+		contains = contains,
 		label = label,
 		textBounds = textBounds,
 		isText = isText,

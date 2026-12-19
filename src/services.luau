@@ -268,7 +268,6 @@ return function(host, env, heartbeat, signal)
 	end)
 	local ui = host.layout(headless, host)
 	host.ui = ui
-	host.pointer(host, headless, ui)
 	method("GuiService", "GetGuiInset", function()
 		return ui.inset(), Vector2.zero
 	end)
@@ -465,8 +464,9 @@ return function(host, env, heartbeat, signal)
 		end
 		return table.clone(policy)
 	end)
-	method("UserInputService", "GetLastInputType", function()
-		return Enum.UserInputType.Keyboard
+	local lastInput = host.instanceTable()
+	method("UserInputService", "GetLastInputType", function(service)
+		return lastInput[service] or Enum.UserInputType.Keyboard
 	end)
 	method("UserInputService", "GetFocusedTextBox", function(s)
 		return s:FindFirstChild("FocusedTextBox")
@@ -617,6 +617,39 @@ return function(host, env, heartbeat, signal)
 	local function stateKey(v)
 		return if typeof(v) == "Vector2" then `{v.X},{v.Y}` else tostring(v)
 	end
+	local function dispatchInput(world, service, data, processed)
+		local kind = data.UserInputType
+		if service:GetLastInputType() ~= kind then
+			lastInput[service] = kind
+			service.LastInputTypeChanged:fire(kind)
+		end
+		if processed then
+			return true
+		end
+		local cas = world:GetService("ContextActionService")
+		local list = {}
+		for _, action in actions[cas] or {} do
+			if
+				table.find(action.keys, kind)
+				or (kind == Enum.UserInputType.Keyboard and table.find(action.keys, data.KeyCode))
+			then
+				table.insert(list, action)
+			end
+		end
+		table.sort(list, function(a, b)
+			if a.priority ~= b.priority then
+				return a.priority > b.priority
+			end
+			return a.order > b.order
+		end)
+		for _, action in list do
+			if action.fn(action.name, data.UserInputState, data) ~= Enum.ContextActionResult.Pass then
+				return true
+			end
+		end
+		return false
+	end
+	host.pointer(host, headless, ui, dispatchInput)
 	function headless.key(player, key, down)
 		local world = headless.clientGame(player)
 		local input = world:GetService("UserInputService")
@@ -657,27 +690,8 @@ return function(host, env, heartbeat, signal)
 			Position = Vector3.zero,
 			Delta = Vector3.zero,
 		}
-		local cas = world:GetService("ContextActionService")
 		host.onClient(player, function()
-			local sink = false
-			local list = {}
-			for _, action in actions[cas] or {} do
-				if table.find(action.keys, key) or table.find(action.keys, data.UserInputType) then
-					table.insert(list, action)
-				end
-			end
-			table.sort(list, function(a, b)
-				if a.priority ~= b.priority then
-					return a.priority > b.priority
-				end
-				return a.order > b.order
-			end)
-			for _, action in list do
-				if action.fn(action.name, state, data) ~= Enum.ContextActionResult.Pass then
-					sink = true
-					break
-				end
-			end
+			local sink = dispatchInput(world, input, data, false)
 			local e = if down then input.InputBegan else input.InputEnded
 			e:fire(data, sink)
 		end)

@@ -85,6 +85,28 @@ fn pointer_actions_reach_client_controls_and_world() {
         end)
     "#}),
     );
+    for amount in [-1_000_000_001, 1_000_000_001] {
+        let invalid = a.request(
+            "tools/call",
+            json!({"name":"simulate_pointer","arguments":{
+                "session":s,"userId":42,"action":"scroll","x":0,"y":0,"amount":amount
+            }}),
+        );
+        assert_eq!(invalid["error"]["code"], -32602);
+    }
+    let rejected = a.request(
+        "tools/call",
+        json!({"name":"simulate_pointer","arguments":{
+            "session":s,"userId":42,"action":"scroll","device":"touch","x":0,"y":0,"amount":1
+        }}),
+    );
+    assert_eq!(rejected["result"]["isError"], true);
+    assert!(
+        rejected["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Scroll requires mouse")
+    );
     for mut args in [
         json!({"action":"tap","path":"Players.River.PlayerGui.ScreenGui.TextButton","device":"touch"}),
         json!({"action":"tap","x":50,"y":83}),

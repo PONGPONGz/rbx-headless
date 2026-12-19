@@ -124,7 +124,7 @@ headless.scroll(p, Vector2.new(440, 320), -1)
 
 Positions use pixels from the top left of the capture, like `GetMouseLocation()`. For a default ScreenGui, a point 40 pixels below the top of the GUI is at capture Y 98. The input's `Position.Y` is 40. Pass its X and Y to `ScreenPointToRay`, or pass capture coordinates to `ViewportPointToRay`. The default inset is 58 pixels. Set `headless.guiInset` and `headless.viewport` with Vector2 values to change the layout.
 
-The top visible, active, interactable control takes the input even when fully transparent. Passive overlays can observe input without consuming it. A button activates only if both press and release land on it. A tap by button reports a hidden, clipped, off-screen or covered center. A tap by position can reach the world, where `gameProcessedEvent` is false.
+The top visible, active, interactable control takes the input even when fully transparent. Passive overlays can observe input without consuming it. A button activates only if both press and release land on it. A tap by button reports a hidden, clipped, off-screen or covered center. Input that reaches the world runs matching context actions in priority order. `gameProcessedEvent` is true when a control or action consumes the input. Each client tracks its last input type across keyboard, mouse and touch events.
 
 Mouse is the default. Pass `"touch"` to every step of a touch drag. Each client supports one press at a time. Touch retains the same InputObject across moves. A mouse press and release share an object, with separate MouseMovement events in between. Mouse delta is the displacement since the previous simulated mouse sample. Scroll sends a MouseWheel change with the signed amount in `Position.Z`.
 

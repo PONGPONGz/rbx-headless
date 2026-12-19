@@ -89,13 +89,13 @@ fn tools() -> Vec<Value> {
         json!({"userId":id,"path":text,"args":{"type":"array"}}),
         &["userId", "path"],
     );
+    let signed = json!({"type":"number","minimum":-1e9,"maximum":1e9});
     add(
         "simulate_pointer",
         "Send down, move, up, tap or scroll to one client. Use capture pixels x,y or a client GuiButton path for tap. Scroll requires a signed amount and mouse.",
         json!({"userId":id,"action":{"type":"string","enum":["down","move","up","tap","scroll"],"maxLength":6},
         "device":{"type":"string","enum":["mouse","touch"],"maxLength":5,"default":"mouse"},
-        "x":{"type":"number","minimum":-1e9},"y":{"type":"number","minimum":-1e9},
-        "amount":{"type":"number","minimum":-1e9},"path":text}),
+        "x":signed,"y":signed,"amount":signed,"path":text}),
         &["userId", "action"],
     );
     add(

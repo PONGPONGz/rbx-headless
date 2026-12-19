@@ -82,6 +82,16 @@ a.Position = UDim2.fromOffset(99999, 0)
 blocked("off screen")
 a.Position = UDim2.fromOffset(0, 0)
 
+local other = headless.clientGame(q):GetService("UserInputService")
+local types = {}
+other.LastInputTypeChanged:Connect(function(kind)
+	assert(other:GetLastInputType() == kind)
+	table.insert(types, kind.Name)
+end)
+headless.tap(q, center, "touch")
+headless.key(q, Enum.KeyCode.E, true)
+assert(table.concat(types, ",") == "Touch,Keyboard", "missing device change")
+assert(uis:GetLastInputType() == Enum.UserInputType.MouseButton1)
 headless.client(q, [[game:GetService("UserInputService").InputBegan:Connect(function() error("wrong client") end)]])
 local order = {}
 for _, event in { "MouseButton1Down", "MouseButton1Up", "MouseButton1Click", "Activated" } do
@@ -109,6 +119,8 @@ local outside = Vector2.new(300, 200)
 last = nil
 headless.pointer(p, "down", center)
 assert(processed)
+assert(not pcall(headless.pointer, p, "up", center, "touch"))
+assert(not pcall(headless.pointer, p, "down", center))
 headless.pointer(p, "move", outside)
 assert(not processed and changed.UserInputType == Enum.UserInputType.MouseMovement)
 assert(uis:GetMouseLocation() == outside and uis:GetMouseDelta() == outside - center)
@@ -121,14 +133,42 @@ uis.TouchTap:Connect(function(points, taken)
 end)
 headless.tap(p, outside, "touch")
 assert(taps == 1)
+local touches = {}
+for _, name in { "TouchStarted", "TouchMoved", "TouchEnded" } do
+	uis[name]:Connect(function(i, taken)
+		assert(i == input and taken == processed)
+		table.insert(touches, name)
+	end)
+end
 headless.pointer(p, "down", outside, "touch")
 assert(not processed and input.UserInputType == Enum.UserInputType.Touch)
 headless.pointer(p, "move", center, "touch")
 assert(processed and changed == input and input.Position == Vector3.new(50, 25, 0))
 assert(input.Delta == Vector3.new(-250, -117, 0))
 headless.pointer(p, "up", center, "touch")
+assert(table.concat(touches, ",") == "TouchStarted,TouchMoved,TouchEnded")
 assert(taps == 1 and ended == input and not last and uis:GetMouseLocation() == outside)
 headless.scroll(p, outside, -2)
 assert(not processed and changed.UserInputType == Enum.UserInputType.MouseWheel)
 assert(changed.Position == Vector3.new(300, 142, -2))
+for _, amount in { math.huge, 0 / 0, 1e100 } do
+	assert(not pcall(headless.scroll, p, center, amount), "invalid wheel amount accepted")
+end
+assert(uis:GetMouseLocation() == outside)
+local cas = world:GetService("ContextActionService")
+local phases = {}
+cas:BindAction("world", function(_, phase, i)
+	assert(i.UserInputType == Enum.UserInputType.MouseButton1)
+	table.insert(phases, phase.Name)
+	return Enum.ContextActionResult.Sink
+end, false, Enum.UserInputType.MouseButton1)
+headless.tap(p, outside)
+assert(processed and table.concat(phases, ",") == "Begin,End", "pointer skipped context action")
+cas:UnbindAction("world")
+a.MouseButton1Click:Connect(function()
+	a:Destroy()
+end)
+ended = nil
+headless.tap(p, a)
+assert(ended == input and processed and not a.Parent)
 assert(headless.clientGame(q):GetService("UserInputService"):GetMouseLocation() == Vector2.zero)

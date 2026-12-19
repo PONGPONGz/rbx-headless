@@ -85,7 +85,7 @@ Expect the first remote call to return 24. The attempted save returns false and 
 | `execute_luau` | `code` and optional `userId` to run as a client. Use `_G` or a ModuleScript to persist values between calls. Return a JSON-compatible value. |
 | `inspect_instance` | Dot or slash `path` under game, optional `properties` string array, optional client `userId`. |
 | `simulate_action` | `userId`, replicated remote `path` and optional `args` array. Fires an event or invokes a function. |
-| `simulate_pointer` | `userId`, `action` (`down`, `move`, `up`, `tap` or `scroll`) and capture pixels `x`, `y`. For `tap`, a client button `path` can replace both coordinates. Set `device` to `mouse` (default) or `touch`. Only `scroll` takes a signed `amount` and requires mouse. See [pointer input](guide.md#pointer-input). |
+| `simulate_pointer` | `userId`, `action` (`down`, `move`, `up`, `tap` or `scroll`) and capture pixels `x`, `y`. For `tap`, a client button `path` can replace both coordinates. Set `device` to `mouse` (default) or `touch`. Only `scroll` takes a signed `amount` and requires mouse. Coordinates and amounts must be between −1 billion and 1 billion inclusive. See [pointer input](guide.md#pointer-input). |
 | `advance_time` | `seconds` of virtual time. Background tasks stay paused between commands. |
 | `configure_datastore` | Optional `errorRate`, `latencyMs`, `outage`, `budget`. See [fault testing](guide.md#datastore-fault-testing). |
 | `set_capture` | `mode` is `off`, `replay` or `render`. [Record a session](#record-a-session). |

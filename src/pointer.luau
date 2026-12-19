@@ -1,4 +1,4 @@
-return function(host, headless, ui)
+return function(host, headless, ui, dispatchInput)
 	local states = host.instanceTable()
 	local function state(service)
 		states[service] = states[service] or {}
@@ -10,20 +10,6 @@ return function(host, headless, ui)
 	host.method("UserInputService", "GetMouseDelta", function(service)
 		return state(service).delta or headless.mouseDelta or Vector2.zero
 	end)
-
-	local function contains(entry, point)
-		local clip = entry.clip
-		if point.X < clip[1] or point.Y < clip[2] or point.X >= clip[3] or point.Y >= clip[4] then
-			return false
-		end
-		local d = point - entry.center
-		local c, s = math.cos(math.rad(entry.angle)), math.sin(math.rad(entry.angle))
-		local half = entry.box.size * 0.5
-		return math.abs(c * d.X + s * d.Y) <= half.X
-			and math.abs(c * d.Y - s * d.X) <= half.Y
-			and half.X > 0
-			and half.Y > 0
-	end
 
 	-- Walk back through paint order. Passive overlays still observe GuiObject input.
 	local function hit(player, point, button)
@@ -37,14 +23,14 @@ return function(host, headless, ui)
 		if button then
 			assert(target, button.Name .. " is hidden or outside this client's PlayerGui")
 			point = target.center
-			assert(contains(target, point), button.Name .. " is off screen or clipped")
+			assert(ui.contains(target, point), button.Name .. " is off screen or clipped")
 			assert(button.Active and button.Interactable, button.Name .. " is inactive or non-interactable")
 		end
 		local observers = {}
 		for i = #entries, 1, -1 do
 			local entry = entries[i]
 			local g = entry.obj
-			if contains(entry, point) then
+			if ui.contains(entry, point) then
 				table.insert(observers, g)
 				if g.Active and g.Interactable then
 					if button and g ~= button then
@@ -57,7 +43,9 @@ return function(host, headless, ui)
 		return point, nil, observers
 	end
 
-	local function send(player, action, point, device, amount, button)
+	local function send(player, action, point, device, amount)
+		local button = action == "tap" and typeof(point) == "Instance" and point
+		assert(not button or button:IsA("GuiButton"), "Expected a GuiButton")
 		assert(device == nil or device == "mouse" or device == "touch", "Expected mouse or touch")
 		assert(
 			button or (typeof(point) == "Vector2" and point.Magnitude < math.huge),
@@ -67,7 +55,7 @@ return function(host, headless, ui)
 		local service = world:GetService("UserInputService")
 		local client = state(service)
 		local touch = device == "touch"
-		local down, up = action == "down", action == "up"
+		local down, up = action == "down" or action == "tap", action == "up"
 		local held = client.held
 		if down then
 			assert(not held, "Pointer already down")
@@ -110,29 +98,34 @@ return function(host, headless, ui)
 
 		local event = if down then "InputBegan" elseif up then "InputEnded" else "InputChanged"
 		host.onClient(player, function()
+			local processed = dispatchInput(world, service, data, control ~= nil)
 			for _, g in observers do
-				g[event]:fire(data)
+				if g.Parent then
+					g[event]:fire(data)
+				end
 			end
-			if control and control:IsA("GuiButton") then
+			if control and control.Parent and control:IsA("GuiButton") then
 				if down then
 					control.MouseButton1Down:fire(screen.X, screen.Y)
 				elseif up then
 					control.MouseButton1Up:fire(screen.X, screen.Y)
-					if held.control == control then
+					if held.control == control and control.Parent then
 						control.MouseButton1Click:fire()
-						control.Activated:fire(data, 1)
+						if control.Parent then
+							control.Activated:fire(data, 1)
+						end
 					end
 				end
 			end
-			service[event]:fire(data, control ~= nil)
+			service[event]:fire(data, processed)
 			if touch then
 				local name = if down then "TouchStarted" elseif up then "TouchEnded" else "TouchMoved"
-				service[name]:fire(data, control ~= nil)
+				service[name]:fire(data, processed)
 				if up and not held.moved and held.position == pos and held.control == control then
-					if control then
+					if control and control.Parent then
 						control.TouchTap:fire({ screen })
 					end
-					service.TouchTap:fire({ screen }, control ~= nil)
+					service.TouchTap:fire({ screen }, processed)
 				end
 			end
 		end)
@@ -144,18 +137,19 @@ return function(host, headless, ui)
 		send(player, action, point, device)
 	end
 	function headless.tap(player, target, device)
-		local button = typeof(target) == "Instance" and target
-		assert(not button or button:IsA("GuiButton"), "Expected a GuiButton")
-		local pos = send(player, "down", target, device, nil, button)
+		local pos = send(player, "tap", target, device)
 		local _, released = send(player, "up", pos, device)
-		if button and released ~= button then
+		if typeof(target) == "Instance" and released ~= target then
 			-- A down handler may have changed the layout. Diagnose after releasing the pointer.
-			hit(headless.clientGame(player).Players.LocalPlayer, nil, button)
-			error(button.Name .. " moved before release", 2)
+			hit(headless.clientGame(player).Players.LocalPlayer, nil, target)
+			error(target.Name .. " moved before release", 2)
 		end
 	end
 	function headless.scroll(player, point, amount)
-		assert(type(amount) == "number" and math.abs(amount) < math.huge, "Expected a finite wheel amount")
+		assert(
+			type(amount) == "number" and math.abs(Vector3.new(0, 0, amount).Z) < math.huge,
+			"Expected a finite wheel amount"
+		)
 		send(player, "scroll", point, "mouse", amount)
 	end
 end
