@@ -513,6 +513,20 @@ fn play_accepts_only_local_numeric_model_fixtures_and_reports_missing_ones() {
 }
 
 #[test]
+fn pointer_hit_testing_and_client_events() {
+    run(
+        &[
+            "--empty",
+            "--players",
+            "2",
+            "-e",
+            include_str!("pointer.luau"),
+        ],
+        0,
+    );
+}
+
+#[test]
 fn play_keyboard_and_character_are_local_to_the_recipient() {
     run(
         &[

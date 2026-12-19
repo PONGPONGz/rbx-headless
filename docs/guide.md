@@ -107,6 +107,29 @@ See [server boot and spatial simulation](simulation.md) for `--boot`, `--plain`,
 
 See [optional scene capture](capture.md) for replay recording and offscreen video.
 
+## Pointer input
+
+Send input to a connected player from a test. Use a button from that player's client tree when the test should fail if another control covers its center.
+
+```luau
+local p = game.Players.Player1
+local root = headless.clientGame(p).Players.LocalPlayer.PlayerGui
+headless.tap(p, root.Shop.Buy)
+headless.tap(p, Vector2.new(120, 98), "touch")
+headless.pointer(p, "down", Vector2.new(400, 300))
+headless.pointer(p, "move", Vector2.new(440, 320))
+headless.pointer(p, "up", Vector2.new(440, 320))
+headless.scroll(p, Vector2.new(440, 320), -1)
+```
+
+Positions use pixels from the top left of the capture, like `GetMouseLocation()`. For a default ScreenGui, a point 40 pixels below the top of the GUI is at capture Y 98. The input's `Position.Y` is 40. Pass its X and Y to `ScreenPointToRay`, or pass capture coordinates to `ViewportPointToRay`. The default inset is 58 pixels. Set `headless.guiInset` and `headless.viewport` with Vector2 values to change the layout.
+
+The top visible, active, interactable control takes the input even when fully transparent. Passive overlays can observe input without consuming it. A button activates only if both press and release land on it. A tap by button reports a hidden, clipped, off-screen or covered center. A tap by position can reach the world, where `gameProcessedEvent` is false.
+
+Mouse is the default. Pass `"touch"` to every step of a touch drag. Each client supports one press at a time. Touch retains the same InputObject across moves. A mouse press and release share an object, with separate MouseMovement events in between. Mouse delta is the displacement since the previous simulated mouse sample. Scroll sends a MouseWheel change with the signed amount in `Position.Z`.
+
+In [MCP](mcp.md), call `simulate_pointer` with `{"session":"server-1","userId":1,"action":"tap","x":120,"y":98}`.
+
 ## Troubleshooting
 
 | Symptom | What to check |

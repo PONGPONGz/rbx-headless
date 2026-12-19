@@ -1,13 +1,5 @@
 return function(host, imageOf, rgb)
 	local ui = host.ui
-	local function sort(entries)
-		table.sort(entries, function(a, b)
-			if a.z == b.z then
-				return a.index < b.index
-			end
-			return a.z < b.z
-		end)
-	end
 	local function gradient(g)
 		local grad = g:FindFirstChildOfClass("UIGradient")
 		if not grad or not grad.Enabled then
@@ -23,17 +15,7 @@ return function(host, imageOf, rgb)
 		return { colors = colors, alpha = alpha, rotation = grad.Rotation, offset = { grad.Offset.X, grad.Offset.Y } }
 	end
 	return function(root, images)
-		local items, cache, canvases = {}, {}, {}
-		if root:IsA("SurfaceGui") then
-			table.insert(canvases, { obj = root })
-		else
-			for i, g in root:GetDescendants() do
-				if g:IsA("ScreenGui") and g.Enabled and g:FindFirstAncestorOfClass("PlayerGui") then
-					table.insert(canvases, { obj = g, z = g.DisplayOrder, index = i })
-				end
-			end
-		end
-		sort(canvases)
+		local items = {}
 		local function paint(entry)
 			local g, b = entry.obj, entry.box
 			local p, n, s = entry.center, b.size, b.scale
@@ -108,55 +90,7 @@ return function(host, imageOf, rgb)
 				item.gradient = gradient(stroke)
 			end
 		end
-		local function visit(parent, clip, angle, center, pivot, entries, global)
-			local children = {}
-			for i, g in parent:GetChildren() do
-				if g:IsA("GuiObject") and g.Visible then
-					table.insert(children, { obj = g, z = g.ZIndex, index = i })
-				end
-			end
-			if not global then
-				sort(children)
-			end
-			for _, entry in children do
-				local g = entry.obj
-				local b = ui.box(g, cache)
-				local mid = b.pos + b.size * 0.5
-				local d = mid - pivot
-				local c, s = math.cos(math.rad(angle)), math.sin(math.rad(angle))
-				entry.center = center + Vector2.new(c * d.X - s * d.Y, s * d.X + c * d.Y)
-				entry.angle = angle + g.Rotation
-				entry.box, entry.clip, entry.index = b, clip, #entries + 1
-				table.insert(entries, entry)
-				local bounds = clip
-				local turn = entry.angle % 360
-				if g.ClipsDescendants and (turn < 1e-4 or turn > 360 - 1e-4) then
-					local half = b.size * 0.5
-					local p, e = entry.center - half, entry.center + half
-					bounds = {
-						math.max(clip[1], p.X),
-						math.max(clip[2], p.Y),
-						math.min(clip[3], e.X),
-						math.min(clip[4], e.Y),
-					}
-				end
-				visit(g, bounds, entry.angle, entry.center, mid, entries, global)
-			end
-		end
-		local viewport
-		for _, canvas in canvases do
-			local g = canvas.obj
-			viewport = ui.box(g, cache).viewport
-			local entries = {}
-			local global = g.ZIndexBehavior.Name == "Global"
-			visit(g, { 0, 0, viewport.X, viewport.Y }, 0, Vector2.zero, Vector2.zero, entries, global)
-			if global then
-				sort(entries)
-			end
-			for _, entry in entries do
-				paint(entry)
-			end
-		end
+		local viewport = ui.walk(root, paint)
 		if #items > 0 then
 			return { viewport = { viewport.X, viewport.Y }, items = items }
 		end

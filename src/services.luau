@@ -64,6 +64,8 @@ return function(host, env, heartbeat, signal)
 				"InputChanged",
 				"JumpRequest",
 				"LastInputTypeChanged",
+				"TouchStarted",
+				"TouchMoved",
 				"TouchEnded",
 				"TouchTap",
 				"WindowFocused",
@@ -266,6 +268,7 @@ return function(host, env, heartbeat, signal)
 	end)
 	local ui = host.layout(headless, host)
 	host.ui = ui
+	host.pointer(host, headless, ui)
 	method("GuiService", "GetGuiInset", function()
 		return ui.inset(), Vector2.zero
 	end)
@@ -465,9 +468,6 @@ return function(host, env, heartbeat, signal)
 	method("UserInputService", "GetLastInputType", function()
 		return Enum.UserInputType.Keyboard
 	end)
-	method("UserInputService", "GetMouseLocation", function()
-		return headless.mouseLocation or Vector2.zero
-	end)
 	method("UserInputService", "GetFocusedTextBox", function(s)
 		return s:FindFirstChild("FocusedTextBox")
 	end)
@@ -555,9 +555,6 @@ return function(host, env, heartbeat, signal)
 	end)
 	method("GuiService", "IsTenFootInterface", function()
 		return false
-	end)
-	method("UserInputService", "GetMouseDelta", function()
-		return headless.mouseDelta or Vector2.zero
 	end)
 	local actions = host.instanceTable()
 	local order = 0
@@ -734,8 +731,15 @@ return function(host, env, heartbeat, signal)
 		return Ray.new(cam.CFrame.Position + d * (depth or 0), d)
 	end
 	method("Camera", "WorldToViewportPoint", project)
-	method("Camera", "WorldToScreenPoint", project)
-	method("Camera", "ScreenPointToRay", unproject)
+	method("Camera", "WorldToScreenPoint", function(cam, point)
+		local p, visible = project(cam, point)
+		local inset = host.ui.inset()
+		return p - Vector3.new(inset.X, inset.Y, 0), visible
+	end)
+	method("Camera", "ScreenPointToRay", function(cam, x, y, depth)
+		local inset = host.ui.inset()
+		return unproject(cam, x + inset.X, y + inset.Y, depth)
+	end)
 	method("Camera", "ViewportPointToRay", unproject)
 	local seated = host.instanceTable()
 	for _, class in { "Seat", "VehicleSeat" } do

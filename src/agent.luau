@@ -83,6 +83,25 @@ return function(host, headless, compile, run, sleep, clock)
 			remote:FireServer(table.unpack(args))
 			return true
 		end
+		if op == "simulate_pointer" then
+			assert((a.action == "scroll") == (a.amount ~= nil), "Only scroll requires amount")
+			if a.path then
+				assert(a.action == "tap" and not a.x and not a.y, "Use path only for tap without x,y")
+				headless.tap(player, find(headless.clientGame(player), a.path), a.device)
+			else
+				assert(a.x and a.y, "Expected x and y")
+				local point = Vector2.new(a.x, a.y)
+				if a.action == "scroll" then
+					assert(a.device ~= "touch", "Scroll requires mouse")
+					headless.scroll(player, point, a.amount)
+				elseif a.action == "tap" then
+					headless.tap(player, point, a.device)
+				else
+					headless.pointer(player, a.action, point, a.device)
+				end
+			end
+			return true
+		end
 		if op == "configure_datastore" then
 			headless.datastore.configure(a)
 			return true
