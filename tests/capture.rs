@@ -612,7 +612,7 @@ fn large_pixels_per_stud_surface_gui_downscales_without_failing() {
 }
 
 #[test]
-fn text_size_constraint_applies_unscaled_and_respects_ui_scale() {
+fn text_size_constraint_stays_unscaled_under_ui_scale() {
     let tmp = tempfile::tempdir().unwrap();
     let src = r#"headless.runClients([[
         local gui = Instance.new("ScreenGui", game.Players.LocalPlayer.PlayerGui)
@@ -626,18 +626,44 @@ fn text_size_constraint_applies_unscaled_and_respects_ui_scale() {
         c1.MaxTextSize = 16
         assert(a.TextBounds.Y < 28, "unscaled max constraint ignored: " .. tostring(a.TextBounds))
 
+        local scaledBounds = {}
+        for i, s in { 0.5, 1, 2 } do
+            local f = Instance.new("Frame", gui)
+            f.Size = UDim2.fromOffset(300, 60)
+            f.Position = UDim2.fromOffset(20, 20 + i * 100)
+            Instance.new("UIScale", f).Scale = s
+            local l = Instance.new("TextLabel", f)
+            l.Size = UDim2.fromScale(1, 1)
+            l.Text = "Sample"
+            l.TextScaled = true
+            local c = Instance.new("UITextSizeConstraint", l)
+            c.MinTextSize = 12
+            c.MaxTextSize = 20
+            scaledBounds[i] = l.TextBounds
+        end
+        assert(
+            scaledBounds[1] == scaledBounds[2] and scaledBounds[2] == scaledBounds[3],
+            "UITextSizeConstraint should not scale with UIScale: "
+                .. tostring(scaledBounds[1])
+                .. " / "
+                .. tostring(scaledBounds[2])
+                .. " / "
+                .. tostring(scaledBounds[3])
+        )
+
         local holder = Instance.new("Frame", gui)
         holder.Size = UDim2.fromOffset(400, 100)
         Instance.new("UIScale", holder).Scale = 2
-        local b = Instance.new("TextLabel", holder)
-        b.Size = UDim2.fromOffset(200, 50)
-        b.TextScaled = false
-        b.TextSize = 18
-        b.Text = "Hello"
-        local c2 = Instance.new("UITextSizeConstraint", b)
+        local plain = Instance.new("TextLabel", holder)
+        plain.Size = UDim2.fromOffset(200, 50)
+        plain.TextScaled = false
+        plain.TextSize = 18
+        plain.Text = "Hello"
+        assert(plain.TextBounds.Y > 30, "plain TextSize should grow with UIScale: " .. tostring(plain.TextBounds))
+        local c2 = Instance.new("UITextSizeConstraint", plain)
         c2.MinTextSize = 10
         c2.MaxTextSize = 20
-        assert(b.TextBounds.Y > 30, "constraint not scaled by UIScale: " .. tostring(b.TextBounds))
+        assert(plain.TextBounds.Y < 30, "constraint should cap scaled TextSize: " .. tostring(plain.TextBounds))
     ]])"#;
     run(tmp.path(), &["-e", src], true);
 }

@@ -37,8 +37,8 @@ return function(headless, host)
 			align_x = g.TextXAlignment.Name,
 			align_y = g.TextYAlignment.Name,
 			line = g.LineHeight,
-			min = if constraint then constraint.MinTextSize * s else 1,
-			max = if constraint then constraint.MaxTextSize * s else 100 * s,
+			min = if constraint then constraint.MinTextSize else 1,
+			max = if constraint then constraint.MaxTextSize else 100 * s,
 		}
 
 		return item, placeholder
