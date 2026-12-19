@@ -283,6 +283,7 @@ fn initialize(lua: &Lua, game: Instance, args: &super::Args) -> mlua::Result<(Fu
     }
     host.set("seed", args.seed)?;
     host.set("players", args.players)?;
+    host.set("capturePlayer", args.capture_player)?;
     host.set("duration", args.duration)?;
     host.set(
         "faults",
@@ -386,6 +387,7 @@ fn initialize(lua: &Lua, game: Instance, args: &super::Args) -> mlua::Result<(Fu
         .set_name("@agent")
         .eval()?;
     crate::random::install(lua, &host)?;
+    crate::encoding::install(lua, &host)?;
     crate::physics::install(lua, &host)?;
     host.set(
         "services",

@@ -120,7 +120,7 @@ See [native recording setup](docs/native.md) for permissions and prerequisites.
 
 ## Record a replay or video
 
-Capture starts **off**. Record the scene for later or render a windowless MP4 while the test runs. The renderer draws simplified 3D server geometry. Video requires FFmpeg with libx264.
+Capture starts **off**. Record the scene for later or render a windowless MP4 while the test runs. The renderer draws simplified 3D server geometry, or one client's view with decals and billboard sprites when you add `--capture-player 1`. Use `--capture image` for a single PNG. Video requires FFmpeg with libx264.
 
 ```sh
 rbx-headless --empty --capture replay examples/conveyor.test.luau

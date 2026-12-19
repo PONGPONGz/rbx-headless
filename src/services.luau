@@ -68,8 +68,10 @@ return function(host, env, heartbeat, signal)
 				"WindowFocusReleased",
 			},
 			MarketplaceService = { "PromptProductPurchaseFinished", "PromptPurchaseFinished" },
+			GuiService = { "MenuOpened", "MenuClosed" },
 			Players = { "PlayerChatted" },
 			Sound = { "Ended", "Loaded", "Played", "Stopped" },
+			AudioPlayer = { "Ended", "Looped" },
 		}
 	do
 		for _, key in names do
@@ -208,6 +210,14 @@ return function(host, env, heartbeat, signal)
 	method("Sound", "Resume", function(s)
 		s.Playing = true
 	end)
+	-- Strong keys: a playing instance in the tree may have no Luau references.
+	local audioPlaying = {}
+	method("AudioPlayer", "Play", function(player)
+		audioPlaying[player] = true
+	end)
+	method("AudioPlayer", "Stop", function(player)
+		audioPlaying[player] = nil
+	end)
 	method("ReplicatedFirst", "RemoveDefaultLoadingScreen", function(self)
 		self:SetAttribute("LoadingScreenRemoved", true)
 	end)
@@ -258,7 +268,59 @@ return function(host, env, heartbeat, signal)
 		return p.AssemblyLinearVelocity + p.AssemblyAngularVelocity:Cross(point - p.AssemblyCenterOfMass)
 	end)
 	local overrides = setmetatable({}, { __mode = "k" })
+	local function attachmentBase(o)
+		local parent = o.Parent
+		return if parent and parent:IsA("BasePart") then parent.CFrame else CFrame.identity
+	end
+	local function attachmentLocal(o)
+		local ok, cf = pcall(function()
+			return o.CFrame
+		end)
+		return if ok and cf then cf else CFrame.identity
+	end
+	-- Lune forgets which object a stored Content refers to, so keep the original.
+	-- Strong keys: an instance in the tree may have no Luau references.
+	local contentRefs = {}
+	local images = {}
+	-- Older property names that write the same value as a Content property.
+	local contentNames =
+		{ Image = "ImageContent", Texture = "ColorMapContent", TextureContent = "ColorMapContent", ColorMap = "ColorMapContent" }
+	function host.cloned(original, copy)
+		if next(contentRefs) == nil then
+			return
+		end
+		contentRefs[copy] = contentRefs[original] and table.clone(contentRefs[original])
+		local copies = copy:GetDescendants()
+		for i, child in original:GetDescendants() do
+			if contentRefs[child] then
+				contentRefs[copies[i]] = table.clone(contentRefs[child])
+			end
+		end
+	end
+	function host.forget(o)
+		contentRefs[o], images[o], audioPlaying[o] = nil, nil, nil
+	end
 	function host.deviceWrite(o, k, v)
+		local name = contentNames[k] or k
+		if contentRefs[o] then
+			contentRefs[o][name] = nil
+		end
+		if typeof(v) == "Content" and v.SourceType == Enum.ContentSourceType.Object then
+			contentRefs[o] = contentRefs[o] or {}
+			contentRefs[o][name] = v
+			return true
+		end
+		if (k == "WorldPosition" or k == "WorldCFrame" or k == "Position") and o:IsA("Attachment") then
+			local base, current = attachmentBase(o), attachmentLocal(o)
+			if k == "Position" then
+				o.CFrame = CFrame.new(v) * current.Rotation
+			elseif k == "WorldCFrame" then
+				o.CFrame = base:ToObjectSpace(v)
+			else
+				o.CFrame = base:ToObjectSpace(CFrame.new(v) * (base * current).Rotation)
+			end
+			return true
+		end
 		if k == "AssemblyAngularVelocity" and o:IsA("BasePart") then
 			assert(typeof(v) == "Vector3", "Expected angular velocity")
 			overrides[o] = overrides[o] or {}
@@ -275,6 +337,18 @@ return function(host, env, heartbeat, signal)
 		end
 	end
 	function host.default(obj, k)
+		local ref = contentRefs[obj] and contentRefs[obj][if k == "TextureContent" then "ColorMapContent" else k]
+		if ref then
+			return ref
+		end
+		if (k == "WorldPosition" or k == "WorldCFrame" or k == "Position") and obj:IsA("Attachment") then
+			local current = attachmentLocal(obj)
+			if k == "Position" then
+				return current.Position
+			end
+			local world = attachmentBase(obj) * current
+			return if k == "WorldCFrame" then world else world.Position
+		end
 		if overrides[obj] and overrides[obj][k] ~= nil then
 			return overrides[obj][k]
 		end
@@ -296,6 +370,9 @@ return function(host, env, heartbeat, signal)
 				host.limit("missingSoundLength")
 			end
 			return seconds or 0
+		end
+		if k == "IsPlaying" and obj.ClassName == "AudioPlayer" then
+			return audioPlaying[obj] == true
 		end
 		if k == "IsPlaying" and obj.ClassName == "Sound" then
 			return obj.Playing
@@ -447,11 +524,80 @@ return function(host, env, heartbeat, signal)
 			actions[s][name] = nil
 		end
 	end)
+	local function actionState(action)
+		local kind = action.Type
+		local held = 0
+		local x, y = 0, 0
+		local world = action:FindFirstAncestorOfClass("DataModel")
+		local context = action.Parent
+		if world and action.Enabled and context and context:IsA("InputContext") and context.Enabled then
+			local keys = pressed[world:GetService("UserInputService")] or {}
+			local function on(key)
+				return if key ~= Enum.KeyCode.None and keys[key] then 1 else 0
+			end
+			for _, binding in action:GetChildren() do
+				if binding:IsA("InputBinding") then
+					local scale = binding.Scale
+					held += on(binding.KeyCode) * scale
+					local move = Vector2.new(on(binding.Right) - on(binding.Left), on(binding.Up) - on(binding.Down))
+					if binding.ClampMagnitudeToOne and move.Magnitude > 1 then
+						move = move.Unit
+					end
+					x += move.X * scale
+					y += move.Y * scale
+				end
+			end
+		end
+		if kind == Enum.InputActionType.Bool then
+			return held ~= 0
+		elseif kind == Enum.InputActionType.Direction1D then
+			return math.clamp(held + y, -1, 1)
+		elseif kind == Enum.InputActionType.Direction2D then
+			return Vector2.new(x, y)
+		end
+		error(`{kind} is not simulated`, 3)
+	end
+	method("InputAction", "GetState", actionState)
+	for _, key in { "Pressed", "Released", "StateChanged" } do
+		property("InputAction", key, function(action)
+			return host.event(action, key)
+		end)
+	end
+	local function stateKey(v)
+		return if typeof(v) == "Vector2" then `{v.X},{v.Y}` else tostring(v)
+	end
 	function headless.key(player, key, down)
 		local world = headless.clientGame(player)
 		local input = world:GetService("UserInputService")
+		local before = {}
+		for _, action in world:GetDescendants() do
+			if action:IsA("InputAction") then
+				local ok, state = pcall(actionState, action)
+				if ok then
+					table.insert(before, { action = action, state = state })
+				end
+			end
+		end
 		pressed[input] = pressed[input] or {}
 		pressed[input][key] = down
+		host.onClient(player, function()
+			for _, entry in before do
+				local action = entry.action
+				-- A handler may have removed this action or a later one.
+				if not action.Parent then
+					continue
+				end
+				local state = actionState(action)
+				if stateKey(state) ~= stateKey(entry.state) then
+					if action.Type == Enum.InputActionType.Bool then
+						(if state then action.Pressed else action.Released):fire()
+					end
+					if action.Parent then
+						action.StateChanged:fire(state)
+					end
+				end
+			end
+		end)
 		local state = if down then Enum.UserInputState.Begin else Enum.UserInputState.End
 		local data = {
 			KeyCode = key,
@@ -545,4 +691,57 @@ return function(host, env, heartbeat, signal)
 		end)
 	end
 	host.seated = seated
+	method("EncodingService", "Base64Encode", function(_, input)
+		return host.base64Encode(input)
+	end)
+	method("EncodingService", "Base64Decode", function(_, input)
+		return host.base64Decode(input)
+	end)
+	method("EncodingService", "DecompressBuffer", function(_, input, algorithm)
+		if algorithm ~= Enum.CompressionAlgorithm.Zstd then
+			error("Only Zstd decompression is simulated", 2)
+		end
+		return host.zstdDecompress(input)
+	end)
+	local function extent(v, name, low, high)
+		if typeof(v) ~= "Vector2" or v.X % 1 ~= 0 or v.Y % 1 ~= 0 or v.X < low or v.Y < low or v.X > high or v.Y > high then
+			error(`{name} must be a Vector2 of whole numbers from {low} to {high}`, 3)
+		end
+		return v.X, v.Y
+	end
+	local function region(image, position, size)
+		local state = images[image] or error("EditableImage was destroyed", 3)
+		local x, y = extent(position, "Position", 0, 1023)
+		local w, h = extent(size, "Size", 1, 1024)
+		if x + w > state.width or y + h > state.height then
+			error("Region is outside the EditableImage", 3)
+		end
+		return state, x, y, w, h
+	end
+	method("AssetService", "CreateEditableImage", function(_, options)
+		local width, height = extent(options and options.Size or Vector2.new(512, 512), "Size", 1, 1024)
+		local image = Instance.new("EditableImage")
+		image.Size = Vector2.new(width, height)
+		images[image] = { width = width, height = height, pixels = buffer.create(width * height * 4), version = 0 }
+		return image
+	end)
+	method("EditableImage", "WritePixelsBuffer", function(image, position, size, input)
+		local state, x, y, w, h = region(image, position, size)
+		if typeof(input) ~= "buffer" or buffer.len(input) ~= w * h * 4 then
+			error("Buffer length must be Size.X * Size.Y * 4", 2)
+		end
+		for row = 0, h - 1 do
+			buffer.copy(state.pixels, ((y + row) * state.width + x) * 4, input, row * w * 4, w * 4)
+		end
+		state.version += 1
+	end)
+	method("EditableImage", "ReadPixelsBuffer", function(image, position, size)
+		local state, x, y, w, h = region(image, position, size)
+		local out = buffer.create(w * h * 4)
+		for row = 0, h - 1 do
+			buffer.copy(out, row * w * 4, state.pixels, ((y + row) * state.width + x) * 4, w * 4)
+		end
+		return out
+	end)
+	host.images = images
 end

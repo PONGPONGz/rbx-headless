@@ -418,7 +418,17 @@ return function(host, env, world, heartbeat, signal)
 			removed[o] = {}
 		end
 		signals[o] = nil
+		if host.forget then
+			host.forget(o)
+		end
 		drop(o)
+	end
+	local function clone(o)
+		local copy = get(o, "Clone")(o)
+		if copy and host.cloned then
+			host.cloned(o, copy)
+		end
+		return copy
 	end
 	local function destroy(o)
 		if removed[o] then
@@ -547,6 +557,9 @@ return function(host, env, world, heartbeat, signal)
 		end
 		if k == "Destroy" then
 			return destroy
+		end
+		if k == "Clone" then
+			return clone
 		end
 		if k == "ClearAllChildren" then
 			return clear

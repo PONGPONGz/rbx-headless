@@ -1,4 +1,5 @@
 mod capture;
+mod encoding;
 mod mcp;
 mod native;
 mod physics;
@@ -94,6 +95,9 @@ struct Args {
     /// Save a scene replay or encode an offscreen MP4 during each test
     #[arg(long, value_enum, default_value = "off", conflicts_with = "check")]
     capture: capture::Mode,
+    /// Capture what this player's client sees (1 is the first player) instead of the server Workspace
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
+    capture_player: Option<u32>,
     /// Destination for unique per-test folders (default .rbx-headless). Enables MCP recording when supplied.
     #[arg(long, global = true)]
     capture_dir: Option<PathBuf>,
@@ -293,6 +297,9 @@ fn run(args: &Args) -> Result<bool> {
                             .arg(job.path())
                             .arg("--fps")
                             .arg(args.fps.to_string());
+                        if let Some(player) = args.capture_player {
+                            command.arg("--capture-player").arg(player.to_string());
+                        }
                         Some(job)
                     }
                     Err(error) => {

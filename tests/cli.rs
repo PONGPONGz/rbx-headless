@@ -722,3 +722,206 @@ exit 3
         .unwrap();
     assert!(dir.path().join("checked").exists(), "{output:?}");
 }
+
+#[test]
+fn encoding_and_editable_images_round_trip_pixels() {
+    let src = r#"local encoding = game:GetService("EncodingService")
+        local packed = encoding:Base64Decode(buffer.fromstring("KLUv/SBQjQAAUFNwcml0ZSBtYXABAFO0IAE="))
+        local text = encoding:DecompressBuffer(packed, Enum.CompressionAlgorithm.Zstd)
+        assert(buffer.tostring(text) == string.rep("Sprite map", 8))
+        assert(buffer.tostring(encoding:Base64Encode(buffer.fromstring("sprites"))) == "c3ByaXRlcw==")
+        assert(not pcall(function() encoding:Base64Decode(buffer.fromstring("not base64!")) end))
+        assert(not pcall(function() encoding:DecompressBuffer(packed, Enum.CompressionAlgorithm.Zlib) end))
+        local image = game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(4, 3) })
+        assert(image.Size == Vector2.new(4, 3))
+        assert(Content.fromObject(image).Object == image)
+        local label = Instance.new("ImageLabel")
+        label.ImageContent = Content.fromObject(image)
+        assert(label.ImageContent.Object == image)
+        do
+            local tile = game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(1, 1) })
+            local red = buffer.create(4)
+            buffer.writeu32(red, 0, 0xff0000ff)
+            tile:WritePixelsBuffer(Vector2.zero, Vector2.one, red)
+            local unreferenced = Instance.new("ImageLabel")
+            unreferenced.Name = "Unreferenced"
+            unreferenced.ImageContent = Content.fromObject(tile)
+            unreferenced.Parent = workspace
+        end
+        for _ = 1, 50 do
+            buffer.create(1048576)
+            task.wait()
+        end
+        assert(buffer.readu32(workspace.Unreferenced.ImageContent.Object:ReadPixelsBuffer(Vector2.zero, Vector2.one), 0) == 0xff0000ff)
+        label.ImageContent = Content.fromUri("rbxassetid://1")
+        assert(label.ImageContent.Uri == "rbxassetid://1")
+        assert(buffer.len(image:ReadPixelsBuffer(Vector2.zero, image.Size)) == 48)
+        local pixel = buffer.create(4)
+        buffer.writeu32(pixel, 0, 0x11223344)
+        image:WritePixelsBuffer(Vector2.new(2, 1), Vector2.one, pixel)
+        assert(buffer.readu32(image:ReadPixelsBuffer(Vector2.new(2, 1), Vector2.one), 0) == 0x11223344)
+        assert(buffer.readu32(image:ReadPixelsBuffer(Vector2.zero, image.Size), (1 * 4 + 2) * 4) == 0x11223344)
+        assert(not pcall(function() image:WritePixelsBuffer(Vector2.zero, Vector2.new(2, 2), pixel) end))
+        assert(not pcall(function() image:ReadPixelsBuffer(Vector2.new(3, 0), Vector2.new(2, 1)) end))
+        image:Destroy()
+        assert(not pcall(function() image:ReadPixelsBuffer(Vector2.zero, Vector2.one) end))
+        assert(game:GetService("AssetService"):CreateEditableImage().Size == Vector2.new(512, 512))
+        assert(not pcall(function() game:GetService("AssetService"):CreateEditableImage({ Size = Vector2.new(2048, 1) }) end))"#;
+    run(&["--empty", "-e", src], 0);
+}
+
+#[test]
+fn play_input_actions_follow_pressed_bindings_per_client() {
+    run(
+        &[
+            "--play",
+            "-p",
+            "examples/play",
+            "--players",
+            "2",
+            "-e",
+            r#"
+        local setup = [[
+            local context = Instance.new("InputContext")
+            local pan = Instance.new("InputAction")
+            pan.Name = "Pan"
+            pan.Type = Enum.InputActionType.Direction2D
+            local keys = Instance.new("InputBinding")
+            keys.Up, keys.Left, keys.Down, keys.Right = Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D
+            keys.Parent = pan
+            pan.Parent = context
+            local jump = Instance.new("InputAction")
+            jump.Name = "Jump"
+            local space = Instance.new("InputBinding")
+            space.KeyCode = Enum.KeyCode.Space
+            space.Parent = jump
+            jump.Parent = context
+            context.Name = "Controls"
+            context.Parent = game:GetService("ReplicatedStorage")
+            jump:SetAttribute("Presses", 0)
+            jump.Pressed:Connect(function() jump:SetAttribute("Presses", jump:GetAttribute("Presses") + 1) end)
+            game:GetService("GuiService").MenuOpened:Connect(function() end)
+            local audio = Instance.new("AudioPlayer")
+            audio.Ended:Connect(function() end)
+            audio:Play()
+            assert(audio.IsPlaying)
+            audio:Stop()
+            assert(not audio.IsPlaying)
+            return true
+        ]]
+        local a, b = game.Players.Player1, game.Players.Player2
+        assert(headless.client(a, setup) and headless.client(b, setup))
+        headless.key(a, Enum.KeyCode.W, true)
+        headless.key(a, Enum.KeyCode.D, true)
+        headless.key(a, Enum.KeyCode.Space, true)
+        task.wait()
+        assert(headless.client(a, [[
+            local c = game:GetService("ReplicatedStorage").Controls
+            return (c.Pan:GetState() - Vector2.new(1, 1).Unit).Magnitude < 1e-5 and c.Jump:GetState() == true and c.Jump:GetAttribute("Presses") == 1
+        ]]))
+        assert(headless.client(b, [[
+            local c = game:GetService("ReplicatedStorage").Controls
+            return c.Pan:GetState() == Vector2.zero and c.Jump:GetState() == false and c.Jump:GetAttribute("Presses") == 0
+        ]]))
+        assert(headless.client(a, [[
+            local c = game:GetService("ReplicatedStorage").Controls
+            c.Enabled = false
+            return c.Pan:GetState() == Vector2.zero
+        ]]))
+    "#,
+        ],
+        0,
+    );
+}
+
+#[test]
+fn attachments_follow_their_part() {
+    let src = r#"local part = Instance.new("Part")
+        part.CFrame = CFrame.new(1, 2, 3) * CFrame.Angles(0, math.rad(90), 0)
+        local point = Instance.new("Attachment")
+        point.Parent = part
+        local function near(a, b) return (a - b).Magnitude < 1e-4 end
+        assert(near(point.WorldPosition, Vector3.new(1, 2, 3)))
+        point.Position = Vector3.new(0, 0, -2)
+        assert(near(point.WorldPosition, Vector3.new(-1, 2, 3)))
+        point.WorldPosition = Vector3.new(5, 6, 7)
+        assert(near(point.WorldPosition, Vector3.new(5, 6, 7)))
+        part.CFrame += Vector3.new(0, 10, 0)
+        assert(near(point.WorldPosition, Vector3.new(5, 16, 7)))
+        assert(near(point.WorldCFrame.Position, Vector3.new(5, 16, 7)))"#;
+    run(&["--empty", "-e", src], 0);
+}
+
+#[test]
+fn input_action_events_keep_tree_order_and_survive_destroying_handlers() {
+    let src = r#"local p = game.Players:GetPlayers()[1]
+        headless.client(p, [[
+            local context = Instance.new("InputContext")
+            context.Parent = workspace
+            workspace:SetAttribute("Order", "")
+            for i = 1, 8 do
+                local action, key = Instance.new("InputAction"), Instance.new("InputBinding")
+                key.KeyCode, key.Parent, action.Parent = Enum.KeyCode.E, action, context
+                action.Pressed:Connect(function()
+                    workspace:SetAttribute("Order", workspace:GetAttribute("Order") .. i)
+                    local fired = #workspace:GetAttribute("Order")
+                    if fired == 6 then action:Destroy() end
+                    if fired == 7 then context:Destroy() end
+                end)
+            end
+        ]])
+        headless.key(p, Enum.KeyCode.E, true)
+        task.wait()
+        local order = headless.client(p, 'return workspace:GetAttribute("Order")')
+        assert(order == "1234567" or order == "8765432", order)"#;
+    run(&["--empty", "-e", src], 0);
+}
+
+#[test]
+fn image_content_follows_clones_aliases_and_destroy() {
+    let src = r#"local assets = game:GetService("AssetService")
+        local image = assets:CreateEditableImage({ Size = Vector2.one })
+        local part, label = Instance.new("Part"), Instance.new("ImageLabel")
+        label.ImageContent = Content.fromObject(image)
+        label.Parent = part
+        assert(label:Clone().ImageContent.Object == image)
+        assert(part:Clone().ImageLabel.ImageContent.Object == image)
+        label.Image = "rbxassetid://5"
+        assert(label.ImageContent.Uri == "rbxassetid://5")
+        for _ = 1, 100 do
+            assets:CreateEditableImage({ Size = Vector2.new(1024, 1024) }):Destroy()
+        end"#;
+    run(&["--empty", "-e", src], 0);
+}
+
+#[test]
+fn audio_keeps_playing_without_luau_references() {
+    let src = r#"do
+            local music = Instance.new("AudioPlayer")
+            music.Name, music.Parent = "Music", workspace
+            music:Play()
+        end
+        for _ = 1, 50 do
+            buffer.create(1048576)
+            task.wait()
+        end
+        assert(workspace.Music.IsPlaying)"#;
+    run(&["--empty", "-e", src], 0);
+}
+
+#[test]
+fn zstd_reads_every_frame_and_rejects_corrupt_data() {
+    let src = r#"local encoding = game:GetService("EncodingService")
+        local function unpack(text)
+            return buffer.tostring(encoding:DecompressBuffer(
+                encoding:Base64Decode(buffer.fromstring(text)), Enum.CompressionAlgorithm.Zstd))
+        end
+        assert(unpack("KLUv/SAGMQAAU0VDT05EKLUv/SAGMQAAU0VDT05E") == "SECONDSECOND")
+        assert(unpack("UCpNGAIAAAAJCSi1L/0gBjEAAFNFQ09ORA==") == "SECOND")
+        local body = "KLUv/WRsAT0CAGhoZWxsbyB3b3JsZCwgJyDw5Qd4cIAHB3hwgAcHePAADw7w4AAPDvDgAA8O6MEBHhzgwQEeHODBAR48wIMDPLADKj0AvPQFE4DG"
+        for name, bad in { checksum = body .. "AQ==", truncated = string.sub(body, 1, 104), junk = "KLUv/SAGMQAAU0VDT05EanVua2p1bms=", empty = "" } do
+            assert(not pcall(unpack, bad), name)
+        end
+        assert(#unpack(body .. "/g==") == 620)"#;
+    run(&["--empty", "-e", src], 0);
+}
