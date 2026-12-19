@@ -977,7 +977,10 @@ fn listeners_and_instance_state_survive_gc_until_destroyed() {
 
 #[test]
 fn play_error_names_players_flag_and_version_shows_commit() {
-    let r = run(&["--empty", "--players", "1", "-e", "headless.play(1, false)"], 1);
+    let r = run(
+        &["--empty", "--players", "1", "-e", "headless.play(1, false)"],
+        1,
+    );
     let err = r["results"][0]["log"].as_str().unwrap_or("");
     assert!(
         err.contains("--players 0"),
