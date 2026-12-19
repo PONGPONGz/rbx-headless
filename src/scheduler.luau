@@ -115,6 +115,12 @@ return function()
 		function event:active()
 			return #listeners > 0
 		end
+		function event:disconnectAll()
+			for _, c in listeners do
+				c.Connected = false
+			end
+			table.clear(listeners)
+		end
 		return event
 	end
 

@@ -303,3 +303,18 @@ fn project_can_be_played_in_one_agent_call() {
     );
     assert_eq!(r["value"], 42);
 }
+
+#[test]
+fn mcp_play_error_hints_start_server_instead_of_cli_flag() {
+    let mut a = Agent::start();
+    let s = a.call("start_server", json!({}))["session"].clone();
+    let res = a.request(
+        "tools/call",
+        json!({"name": "play_session", "arguments": {"session": s, "players": 1, "seconds": 0.1}}),
+    );
+    let msg = res["result"]["content"][0]["text"].as_str().unwrap_or("");
+    assert!(
+        msg.contains("start_server") && !msg.contains("--players 0"),
+        "expected MCP hint without CLI flag, got: {msg}"
+    );
+}

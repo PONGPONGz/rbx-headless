@@ -77,8 +77,10 @@ return function(host, headless, compile, shared, task, testTask, within, signal,
 			if original.CanQuery ~= replica.CanQuery then
 				replica.CanQuery = original.CanQuery
 			end
-			replica.AssemblyLinearVelocity = original.AssemblyLinearVelocity
-			if original.AssemblyAngularVelocity ~= Vector3.zero then
+			if replica.AssemblyLinearVelocity ~= original.AssemblyLinearVelocity then
+				replica.AssemblyLinearVelocity = original.AssemblyLinearVelocity
+			end
+			if replica.AssemblyAngularVelocity ~= original.AssemblyAngularVelocity then
 				replica.AssemblyAngularVelocity = original.AssemblyAngularVelocity
 			end
 		elseif original:IsA("Humanoid") then
@@ -170,12 +172,16 @@ return function(host, headless, compile, shared, task, testTask, within, signal,
 				end
 			end
 		end
+		local stale = {}
 		for original, replica in c.forward do
 			if not visited[original] then
-				replica.Parent = nil
+				table.insert(stale, replica)
 				c.forward[original], c.reverse[replica] = nil, nil
 				c.attributes[original], c.values[original] = nil, nil
 			end
+		end
+		for _, replica in stale do
+			replica:Destroy()
 		end
 	end
 	function headless.sync(player)
@@ -272,6 +278,9 @@ return function(host, headless, compile, shared, task, testTask, within, signal,
 		if c then
 			c.gone = true
 			clients[player], byGame[c.game] = nil, nil
+			if not (host.isCaptured and host.isCaptured(c.game)) then
+				host.retireTree(c.game)
+			end
 		end
 	end
 	-- Serialize tables and translate instance references into the recipient's tree.
@@ -436,7 +445,7 @@ return function(host, headless, compile, shared, task, testTask, within, signal,
 			clear(child)
 		end
 		clear(copy)
-		copy.Parent = nil
+		copy:Destroy()
 	end
 	local function move(c, obj)
 		local dest = c.forward[obj.Parent]

@@ -19,7 +19,7 @@ use std::{env, fs, thread};
 
 /// Run Luau tests against an isolated, local Roblox data model.
 #[derive(Parser)]
-#[command(version)]
+#[command(version = env!("RBX_HEADLESS_VERSION"))]
 struct Args {
     #[command(subcommand)]
     command: Option<Mode>,
