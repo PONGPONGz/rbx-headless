@@ -448,12 +448,14 @@ fn screen_layout_and_compositing() {
         hidden.Size=UDim2.fromScale(1,1)
     ]])"#
     );
+    let has_ffmpeg = Command::new("ffmpeg").arg("-version").output().is_ok();
+    let mode = if has_ffmpeg { "image" } else { "replay" };
     let r = run(
         tmp.path(),
-        &["--capture", "image", "--capture-player", "1", "-e", &src],
+        &["--capture", mode, "--capture-player", "1", "-e", &src],
         true,
     );
-    if Command::new("ffmpeg").arg("-version").output().is_err() {
+    if !has_ffmpeg {
         return;
     }
     let rgb = pixels(path(&r));
@@ -530,13 +532,17 @@ fn surface_gui_text_projects_onto_transparent_part_and_replays() {
         disabled.Face=gui.Face
         Instance.new("Frame",disabled).Size=UDim2.fromScale(1,1)
     ]])"#;
+    let has_ffmpeg = Command::new("ffmpeg").arg("-version").output().is_ok();
     for mode in ["image", "replay"] {
+        if mode == "image" && !has_ffmpeg {
+            continue;
+        }
         let r = run(
             tmp.path(),
             &["--capture", mode, "--capture-player", "1", "-e", src],
             true,
         );
-        if Command::new("ffmpeg").arg("-version").output().is_err() {
+        if !has_ffmpeg {
             continue;
         }
         let rgb = if mode == "image" {
@@ -590,6 +596,9 @@ fn automatic_size_wrapped_and_scaled_text_do_not_collapse() {
 
 #[test]
 fn large_pixels_per_stud_surface_gui_downscales_without_failing() {
+    if Command::new("ffmpeg").arg("-version").output().is_err() {
+        return;
+    }
     let tmp = tempfile::tempdir().unwrap();
     let src = r#"headless.runClients([[
         workspace.CurrentCamera.CFrame = CFrame.new(0, 0, 20)
@@ -670,6 +679,9 @@ fn text_size_constraint_stays_unscaled_under_ui_scale() {
 
 #[test]
 fn screen_image_sprite_zero_size_and_mirrored_rect() {
+    if Command::new("ffmpeg").arg("-version").output().is_err() {
+        return;
+    }
     let tmp = tempfile::tempdir().unwrap();
     let src = format!(
         r#"headless.client(game.Players:GetPlayers()[1], [[{DRAWING}
@@ -707,9 +719,6 @@ fn screen_image_sprite_zero_size_and_mirrored_rect() {
         &["--capture", "image", "--capture-player", "1", "-e", &src],
         true,
     );
-    if Command::new("ffmpeg").arg("-version").output().is_err() {
-        return;
-    }
     let rgb = pixels(path(&r));
     let pixel = |x: usize, y: usize| {
         let i = (y * 1280 + x) * 3;
@@ -767,6 +776,9 @@ fn screen_validation_rejects_non_finite_optional_floats() {
 
 #[test]
 fn clips_descendants_handles_cancelled_and_full_turn_rotations() {
+    if Command::new("ffmpeg").arg("-version").output().is_err() {
+        return;
+    }
     let tmp = tempfile::tempdir().unwrap();
     let src = r#"headless.runClients([[
         local gui = Instance.new("ScreenGui", game.Players.LocalPlayer.PlayerGui)
@@ -805,9 +817,6 @@ fn clips_descendants_handles_cancelled_and_full_turn_rotations() {
         &["--capture", "image", "--capture-player", "1", "-e", src],
         true,
     );
-    if Command::new("ffmpeg").arg("-version").output().is_err() {
-        return;
-    }
     let rgb = pixels(path(&r));
     let pixel = |x: usize, y: usize| {
         let i = (y * 1280 + x) * 3;
@@ -827,6 +836,9 @@ fn clips_descendants_handles_cancelled_and_full_turn_rotations() {
 
 #[test]
 fn screen_compositing_gradient_stroke_scale_types_and_global_zindex() {
+    if Command::new("ffmpeg").arg("-version").output().is_err() {
+        return;
+    }
     let tmp = tempfile::tempdir().unwrap();
     let src = format!(
         r#"headless.client(game.Players:GetPlayers()[1], [[{DRAWING}
@@ -905,9 +917,6 @@ fn screen_compositing_gradient_stroke_scale_types_and_global_zindex() {
         &["--capture", "image", "--capture-player", "1", "-e", &src],
         true,
     );
-    if Command::new("ffmpeg").arg("-version").output().is_err() {
-        return;
-    }
     let rgb = pixels(path(&r));
     let pixel = |x: usize, y: usize| {
         let i = (y * 1280 + x) * 3;
