@@ -2,12 +2,11 @@
 //! textures and billboard sprites, from the captured player's camera or from a
 //! fitted orthographic view of the server scene.
 use super::{Billboard, ImageData, Item, Part, Sample, Scene, Surface};
-mod screen;
+mod canvas;
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
+pub(crate) use canvas::install_measure;
 use glam::{Mat3, Vec2, Vec3, Vec4, vec2, vec3, vec4};
-pub(super) use screen::Screen;
-pub(crate) use screen::install_measure;
 use std::{
     collections::HashMap,
     io::Write,
@@ -55,7 +54,6 @@ pub(super) struct Movie {
     depth: Vec<f32>,
     fragments: Vec<Fragment>,
     textures: HashMap<u32, Texture>,
-    fonts: Option<screen::Fonts>,
 }
 
 fn encoder(extra: &[&str], fps: &str, path: &Path) -> Result<Child> {
@@ -122,7 +120,6 @@ impl Movie {
             depth: vec![0.; W * H],
             fragments: Vec::new(),
             textures: HashMap::new(),
-            fonts: None,
         }
     }
     pub(super) fn load(&mut self, images: &[ImageData]) -> Result<()> {
@@ -164,12 +161,7 @@ impl Movie {
                 self.part(&cam, p);
             }
             for (layer, d) in p.decals.iter().flatten().enumerate() {
-                if let Some(canvas) = &d.canvas {
-                    let texture = canvas.texture(&textures, &mut self.fonts);
-                    self.surface(&cam, p, d, layer, &texture);
-                } else if let Some(texture) = d.image.and_then(|id| textures.get(&id)) {
-                    self.surface(&cam, p, d, layer, texture);
-                }
+                self.surface(&cam, p, d, layer, &textures);
             }
         }
         let mut boards: Vec<_> = s
@@ -190,7 +182,7 @@ impl Movie {
         }
         self.blend();
         if let Some(screen) = &s.screen {
-            screen.draw(&mut self.rgb, &textures, &mut self.fonts);
+            screen.draw(&mut self.rgb, &textures);
         }
         self.textures = textures;
         if let Output::Video(child) = &mut self.output {
@@ -228,7 +220,14 @@ impl Movie {
         });
     }
     /// Roblox face orientation is approximated for side faces.
-    fn surface(&mut self, cam: &Camera, p: &Part, d: &Surface, layer: usize, texture: &Texture) {
+    fn surface(
+        &mut self,
+        cam: &Camera,
+        p: &Part,
+        d: &Surface,
+        layer: usize,
+        textures: &HashMap<u32, Texture>,
+    ) {
         let Some((n, u, v)) = face(&d.face) else {
             return;
         };
@@ -238,6 +237,15 @@ impl Movie {
         if !cam.faces(center + basis * n + lift, normal) {
             return;
         }
+        let owned;
+        let texture = if let Some(canvas) = &d.canvas {
+            owned = canvas.texture(textures);
+            &owned
+        } else if let Some(texture) = d.image.and_then(|id| textures.get(&id)) {
+            texture
+        } else {
+            return;
+        };
         let size = Vec3::from(p.size);
         let extent = vec2(size.dot(u.abs()), size.dot(v.abs()));
         let map = |q: Vec2| match d.tile {
@@ -469,6 +477,11 @@ fn face(name: &str) -> Option<(Vec3, Vec3, Vec3)> {
         _ => return None,
     })
 }
+// A negative ImageRectSize mirrors the sprite.
+fn pick(start: f32, size: f32, t: f32) -> f32 {
+    let (low, high) = (start.min(start + size), start.max(start + size) - 1.);
+    (start + size * t).floor().clamp(low, high.max(low))
+}
 fn sprite(item: &Item, tint: Vec3, texture: Option<&Texture>, uv: Vec2) -> Option<(Vec3, f32)> {
     let Some(texture) = texture else {
         return Some((tint * 255., item.opacity));
@@ -477,11 +490,6 @@ fn sprite(item: &Item, tint: Vec3, texture: Option<&Texture>, uv: Vec2) -> Optio
     let [x, y, w, h] = match item.source {
         Some(s) if s[2] != 0. && s[3] != 0. => s,
         _ => full,
-    };
-    // A negative ImageRectSize mirrors the sprite.
-    let pick = |start: f32, size: f32, t: f32| {
-        let (low, high) = (start.min(start + size), start.max(start + size) - 1.);
-        (start + size * t).floor().clamp(low, high.max(low))
     };
     let t = texture.texel(pick(x, w, uv.x), pick(y, h, uv.y));
     let alpha = t[3] / 255. * item.opacity;

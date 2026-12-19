@@ -1,6 +1,6 @@
 -- Loaded only on request. Sample the scene just before the scheduler moves
 -- to the next virtual instant, after all work at the current time has run.
-return function(host, emit, fps, still)
+return function(host, emit, fps, still, makeCanvas)
 	local start, frames = host.clock(), 0
 	local ids, serial = {}, 0
 	local imageIds, imageSerial, sent = setmetatable({}, { __mode = "k" }), 0, setmetatable({}, { __mode = "k" })
@@ -38,6 +38,7 @@ return function(host, emit, fps, still)
 		end
 		return id
 	end
+	local captureCanvas = makeCanvas(host, imageOf, rgb)
 	local function surfaces(p, images, panels)
 		local list = {}
 		for _, child in p:GetChildren() do
@@ -62,7 +63,7 @@ return function(host, emit, fps, still)
 			end
 		end
 		for _, gui in panels[p] or {} do
-			local canvas = host.screen(host, gui, images, imageOf, rgb)
+			local canvas = captureCanvas(gui, images)
 			if canvas then
 				table.insert(list, { face = gui.Face.Name, canvas = canvas, color = { 1, 1, 1 }, opacity = 1 })
 			end
@@ -237,7 +238,7 @@ return function(host, emit, fps, still)
 		local camera = isClient and world.CurrentCamera
 		return {
 			parts = parts,
-			screen = if player then host.screen(host, player, images, imageOf, rgb) else nil,
+			screen = if player then captureCanvas(player, images) else nil,
 			billboards = if #boards > 0 then boards else nil,
 			images = if #images > 0 then images else nil,
 			perspective = if camera and not view

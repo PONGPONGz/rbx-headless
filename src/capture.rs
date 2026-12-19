@@ -96,11 +96,66 @@ struct Surface {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     image: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    canvas: Option<render::Screen>,
+    canvas: Option<Canvas>,
     color: [f32; 3],
     opacity: f32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     tile: Option<[f32; 4]>,
+}
+/// A 2D GUI canvas, used for both ScreenGui overlays and 3D SurfaceGui faces.
+#[derive(Serialize, Deserialize)]
+struct Canvas {
+    viewport: [f32; 2],
+    items: Vec<Layer>,
+}
+#[derive(Serialize, Deserialize)]
+struct Layer {
+    rect: [f32; 4],
+    clip: [f32; 4],
+    rotation: f32,
+    radius: f32,
+    color: [f32; 3],
+    opacity: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    stroke: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    gradient: Option<Gradient>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    text: Option<Label>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    image: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    source: Option<[f32; 4]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mode: Option<String>,
+}
+#[derive(Serialize, Deserialize)]
+struct Gradient {
+    colors: Vec<[f32; 4]>,
+    alpha: Vec<[f32; 2]>,
+    rotation: f32,
+    offset: [f32; 2],
+}
+#[derive(Serialize, Deserialize)]
+struct TextOutline {
+    width: f32,
+    color: [f32; 3],
+    opacity: f32,
+}
+#[derive(Serialize, Deserialize)]
+struct Label {
+    value: String,
+    font: String,
+    size: f32,
+    scaled: bool,
+    wrap: bool,
+    align_x: String,
+    align_y: String,
+    line: f32,
+    min: f32,
+    max: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    outline: Option<TextOutline>,
 }
 /// A BillboardGui. `size` is X scale, X offset, Y scale, Y offset.
 #[derive(Serialize, Deserialize)]
@@ -142,7 +197,7 @@ struct Perspective {
 struct Scene {
     parts: Vec<Part>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    screen: Option<render::Screen>,
+    screen: Option<Canvas>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     billboards: Option<Vec<Billboard>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -177,6 +232,69 @@ impl ImageData {
             (1..=1024).contains(&self.width) && (1..=1024).contains(&self.height),
             "Invalid image size"
         );
+        Ok(())
+    }
+}
+
+impl Label {
+    fn check(&self) -> Result<()> {
+        ensure!(
+            self.value.len() <= 65536
+                && [self.min, self.max, self.line, self.size]
+                    .iter()
+                    .all(|v| v.is_finite())
+                && self.outline.as_ref().is_none_or(|o| {
+                    [o.width, o.opacity]
+                        .iter()
+                        .chain(&o.color)
+                        .all(|v| v.is_finite())
+                }),
+            "Invalid text"
+        );
+        Ok(())
+    }
+}
+
+impl Canvas {
+    fn check(&self) -> Result<()> {
+        ensure!(
+            self.viewport
+                .iter()
+                .all(|v| v.is_finite() && (1.0..=1_000_000.).contains(v))
+                && self.items.len() <= 30000,
+            "Invalid screen dimensions or layer count"
+        );
+        for l in &self.items {
+            ensure!(
+                l.rect
+                    .iter()
+                    .chain(&l.clip)
+                    .chain(&l.color)
+                    .chain([&l.opacity, &l.rotation, &l.radius])
+                    .chain(l.stroke.iter())
+                    .chain(l.source.iter().flatten())
+                    .all(|v| v.is_finite())
+                    && l.rect[2] > 0.
+                    && l.rect[3] > 0.,
+                "Invalid UI layer"
+            );
+            if let Some(g) = &l.gradient {
+                ensure!(
+                    g.colors.len() >= 2
+                        && g.alpha.len() >= 2
+                        && g.rotation.is_finite()
+                        && g.offset
+                            .iter()
+                            .chain(g.colors.iter().flatten())
+                            .chain(g.alpha.iter().flatten())
+                            .all(|v| v.is_finite()),
+                    "Invalid gradient"
+                );
+            }
+            if let Some(t) = &l.text {
+                t.check()?;
+            }
+        }
         Ok(())
     }
 }
@@ -359,16 +477,14 @@ impl Recorder {
                 }
                 Ok(())
             })?;
-            host.set(
-                "screen",
-                lua.load(include_str!("screen.luau"))
-                    .set_name("@screen")
-                    .eval::<Function>()?,
-            )?;
+            let canvas: Function = lua
+                .load(include_str!("canvas.luau"))
+                .set_name("@canvas")
+                .eval()?;
             lua.load(include_str!("capture.luau"))
                 .set_name("@capture")
                 .eval::<Function>()?
-                .call((host.clone(), emit, fps, mode == Mode::Image))
+                .call((host.clone(), emit, fps, mode == Mode::Image, canvas))
         };
         let stop = setup().map_err(|e| anyhow::anyhow!("{e}"))?;
         Ok(Self {

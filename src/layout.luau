@@ -1,10 +1,20 @@
 -- A cache lives for one property read or one scene snapshot.
 return function(headless, host)
+	local V = Vector2.new
+	local function isText(obj)
+		return obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")
+	end
+	local function viewport()
+		return headless.viewport or V(1280, 720)
+	end
+	local function inset()
+		return headless.guiInset or V(0, 58)
+	end
 	local function fontOf(g)
 		return g.Font.Name
 	end
 
-	function host.label(g, s)
+	local function label(g, s)
 		local str = g.Text
 		local placeholder = g:IsA("TextBox") and str == ""
 		if placeholder then
@@ -18,24 +28,20 @@ return function(headless, host)
 		end
 		local ok, font = pcall(fontOf, g)
 		local constraint = g:FindFirstChildOfClass("UITextSizeConstraint")
-		local label = {
+		local item = {
 			value = str,
 			font = if ok then font else tostring(g.FontFace),
 			size = g.TextSize * s,
 			scaled = g.TextScaled,
 			wrap = g.TextWrapped or g.TextScaled,
-			x = g.TextXAlignment.Name,
-			y = g.TextYAlignment.Name,
+			align_x = g.TextXAlignment.Name,
+			align_y = g.TextYAlignment.Name,
 			line = g.LineHeight,
-			min = if constraint then constraint.MinTextSize else 1,
-			max = if constraint then constraint.MaxTextSize else 100 * s,
+			min = if constraint then constraint.MinTextSize * s else 1,
+			max = if constraint then constraint.MaxTextSize * s else 100 * s,
 		}
 
-		return label, placeholder
-	end
-	local V = Vector2.new
-	function host.guiInset()
-		return headless.guiInset or V(0, 58)
+		return item, placeholder
 	end
 	local function px(u, n, s)
 		return u.Scale * n + u.Offset * s
@@ -48,12 +54,11 @@ return function(headless, host)
 		local factor = if zoom then math.max(zoom.Scale, 0) else 1
 		scale *= factor
 		size *= factor
-		if
-			(obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox"))
-			and obj.AutomaticSize.Name ~= "None"
-		then
+		if isText(obj) and obj.AutomaticSize.Name ~= "None" then
 			local auto = obj.AutomaticSize.Name
-			local w, h = host.measure(host.label(obj, scale), size.X, size.Y)
+			local mw = if auto == "Y" then size.X else 4096
+			local mh = if auto == "X" then size.Y else 4096
+			local w, h = host.measure(label(obj, scale), mw, mh)
 			size = V(
 				if auto == "Y" then size.X else math.max(w, size.X),
 				if auto == "X" then size.Y else math.max(h, size.Y)
@@ -162,9 +167,9 @@ return function(headless, host)
 			return cache[obj]
 		end
 		if obj:IsA("LayerCollector") then
-			local viewport = headless.viewport or V(1280, 720)
+			local view = viewport()
 			if obj:IsA("SurfaceGui") then
-				viewport = obj.CanvasSize
+				view = obj.CanvasSize
 				local part = obj.Adornee or obj.Parent
 				if obj.SizingMode.Name == "PixelsPerStud" and part and part:IsA("BasePart") then
 					local n, face = part.Size, obj.Face.Name
@@ -172,19 +177,19 @@ return function(headless, host)
 						then V(n.X, n.Z)
 						elseif face == "Left" or face == "Right" then V(n.Z, n.Y)
 						else V(n.X, n.Y)
-					viewport = extent * obj.PixelsPerStud
+					view = extent * obj.PixelsPerStud
 				end
-				viewport = viewport:Max(Vector2.one)
+				view = view:Max(Vector2.one)
 			end
-			local inset = Vector2.zero
+			local top = Vector2.zero
 			if obj:IsA("ScreenGui") and obj.ScreenInsets.Name == "CoreUISafeInsets" then
-				inset = host.guiInset():Min(viewport)
+				top = inset():Min(view)
 			end
-			local size = viewport - inset
+			local size = view - top
 			if obj:IsA("ScreenGui") and obj.ScreenInsets.Name == "TopbarSafeInsets" then
-				size = V(viewport.X, math.min(viewport.Y, host.guiInset().Y))
+				size = V(view.X, math.min(view.Y, inset().Y))
 			end
-			cache[obj] = { pos = inset, size = size, scale = 1, viewport = viewport }
+			cache[obj] = { pos = top, size = size, scale = 1, viewport = view }
 		elseif (obj:IsA("GuiObject") or obj:IsA("UIGridStyleLayout")) and obj.Parent then
 			children(obj.Parent, layout(obj.Parent, cache), cache)
 			cache[obj] = cache[obj] or { pos = Vector2.zero, size = Vector2.zero, scale = 1 }
@@ -193,5 +198,16 @@ return function(headless, host)
 		end
 		return cache[obj]
 	end
-	return layout
+	local function textBounds(obj)
+		local b = layout(obj)
+		return V(host.measure(label(obj, b.scale), b.size.X, b.size.Y))
+	end
+	return {
+		box = layout,
+		label = label,
+		textBounds = textBounds,
+		isText = isText,
+		inset = inset,
+		viewport = viewport,
+	}
 end

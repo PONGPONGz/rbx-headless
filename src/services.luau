@@ -223,8 +223,10 @@ return function(host, env, heartbeat, signal)
 	method("ReplicatedFirst", "RemoveDefaultLoadingScreen", function(self)
 		self:SetAttribute("LoadingScreenRemoved", true)
 	end)
+	local ui = host.layout(headless, host)
+	host.ui = ui
 	method("GuiService", "GetGuiInset", function()
-		return host.guiInset(), Vector2.zero
+		return ui.inset(), Vector2.zero
 	end)
 	method("BadgeService", "UserHasBadgeAsync", function()
 		error("Badge ownership is unavailable in headless sessions")
@@ -253,7 +255,6 @@ return function(host, env, heartbeat, signal)
 		MouseIconEnabled = true,
 		PreferredInput = Enum.PreferredInput.KeyboardAndMouse,
 	}
-	host.guiLayout = host.layout(headless, host)
 	method("BasePart", "GetVelocityAtPosition", function(p, point)
 		return p.AssemblyLinearVelocity + p.AssemblyAngularVelocity:Cross(point - p.AssemblyCenterOfMass)
 	end)
@@ -337,7 +338,7 @@ return function(host, env, heartbeat, signal)
 			return 1
 		end
 		if k == "TopbarInset" and obj.ClassName == "GuiService" then
-			return Rect.new(0, 0, (headless.viewport or Vector2.new(1280, 720)).X, host.guiInset().Y)
+			return Rect.new(0, 0, ui.viewport().X, ui.inset().Y)
 		end
 		local ref = contentRefs[obj] and contentRefs[obj][if k == "TextureContent" then "ColorMapContent" else k]
 		if ref then
@@ -391,20 +392,19 @@ return function(host, env, heartbeat, signal)
 			return Vector3.zero
 		end
 		if k == "ViewportSize" and obj.ClassName == "Camera" then
-			return headless.viewport or Vector2.new(1280, 720)
+			return ui.viewport()
 		end
 		if k == "AbsoluteContentSize" and (obj:IsA("UIListLayout") or obj:IsA("UIGridLayout")) then
 			host.limit("approximateLayout")
-			return host.guiLayout(obj).size
+			return ui.box(obj).size
 		end
-		if k == "TextBounds" and (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")) then
+		if k == "TextBounds" and ui.isText(obj) then
 			host.limit("estimatedText")
-			local box = host.guiLayout(obj)
-			return Vector2.new(host.measure(host.label(obj, box.scale), box.size.X, box.size.Y))
+			return ui.textBounds(obj)
 		end
 		if (k == "AbsoluteSize" or k == "AbsolutePosition") and obj:IsA("GuiBase2d") then
 			host.limit("approximateLayout")
-			local box = host.guiLayout(obj)
+			local box = ui.box(obj)
 			return if k == "AbsoluteSize" then box.size else box.pos
 		end
 		if k == "RequestQueueSize" and obj.ClassName == "ContentProvider" then

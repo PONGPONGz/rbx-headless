@@ -46,8 +46,16 @@ pub fn run(args: &Args, opts: &Options) -> Result<()> {
     anyhow::bail!("Native Studio capture requires macOS 15+ or Windows 10 1903+");
 }
 
-#[cfg(any(target_os = "macos", windows))]
-pub(crate) use platform::installed;
+pub(crate) fn fonts_dir() -> Option<PathBuf> {
+    #[cfg(any(target_os = "macos", windows))]
+    {
+        platform::fonts_dir()
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        None
+    }
+}
 #[cfg(any(target_os = "macos", windows))]
 mod platform {
     use super::*;
@@ -68,11 +76,11 @@ mod platform {
     }
 
     #[cfg(target_os = "macos")]
-    pub(crate) fn installed() -> Option<PathBuf> {
+    fn installed() -> Option<PathBuf> {
         Some("/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio".into())
     }
     #[cfg(windows)]
-    pub(crate) fn installed() -> Option<PathBuf> {
+    fn installed() -> Option<PathBuf> {
         let mut candidates = Vec::new();
         for base in ["LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)"]
             .iter()
@@ -91,6 +99,13 @@ mod platform {
         candidates
             .into_iter()
             .max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())
+    }
+    pub(super) fn fonts_dir() -> Option<PathBuf> {
+        let mut dir = installed()?;
+        dir.pop();
+        #[cfg(target_os = "macos")]
+        dir.push("../Resources");
+        Some(dir.join("content/fonts"))
     }
 
     #[cfg(target_os = "macos")]
