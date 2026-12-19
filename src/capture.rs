@@ -4,6 +4,7 @@ mod render;
 use anyhow::{Context, Result, bail, ensure};
 use clap::ValueEnum;
 use mlua::{Function, Lua, LuaSerdeExt, Table};
+pub(crate) use render::install_measure;
 use serde::{Deserialize, Serialize};
 use std::{
     cell::RefCell,
@@ -92,7 +93,10 @@ struct Part {
 #[derive(Serialize, Deserialize)]
 struct Surface {
     face: String,
-    image: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    image: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    canvas: Option<render::Screen>,
     color: [f32; 3],
     opacity: f32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -137,6 +141,8 @@ struct Perspective {
 #[derive(Serialize, Deserialize)]
 struct Scene {
     parts: Vec<Part>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    screen: Option<render::Screen>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     billboards: Option<Vec<Billboard>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -206,6 +212,13 @@ impl Sample {
             );
             for d in p.decals.iter().flatten() {
                 ensure!(
+                    d.image.is_some() != d.canvas.is_some(),
+                    "Invalid surface source"
+                );
+                if let Some(canvas) = &d.canvas {
+                    canvas.check()?;
+                }
+                ensure!(
                     d.color
                         .iter()
                         .chain([&d.opacity])
@@ -216,6 +229,9 @@ impl Sample {
                     p.id
                 );
             }
+        }
+        if let Some(screen) = &s.screen {
+            screen.check()?;
         }
         let boards = s.billboards.as_deref().unwrap_or_default();
         ensure!(boards.len() <= 10000, "Too many billboards");
@@ -261,7 +277,9 @@ struct Output {
 impl Output {
     fn write(&mut self, mut sample: Sample) -> Result<()> {
         sample.check(self.count)?;
-        self.visible |= !sample.scene.parts.is_empty() || sample.scene.billboards.is_some();
+        self.visible |= !sample.scene.parts.is_empty()
+            || sample.scene.billboards.is_some()
+            || sample.scene.screen.is_some();
         match &mut self.sink {
             Sink::Replay(w) => {
                 let mut records = Vec::new();
@@ -341,6 +359,12 @@ impl Recorder {
                 }
                 Ok(())
             })?;
+            host.set(
+                "screen",
+                lua.load(include_str!("screen.luau"))
+                    .set_name("@screen")
+                    .eval::<Function>()?,
+            )?;
             lua.load(include_str!("capture.luau"))
                 .set_name("@capture")
                 .eval::<Function>()?

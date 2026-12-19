@@ -402,3 +402,159 @@ fn replay_holds_several_large_images() {
         assert!(middle[0] > 120 && middle[1] < 60, "{middle:?}");
     }
 }
+
+#[test]
+fn screen_layout_and_compositing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let src = format!(
+        r#"headless.client(game.Players:GetPlayers()[1], [[{DRAWING}
+        local root = game.Players.LocalPlayer.PlayerGui
+        local gui = Instance.new("ScreenGui",root)
+        assert(gui.AbsoluteSize==Vector2.new(1280,662))
+        gui.ScreenInsets=Enum.ScreenInsets.TopbarSafeInsets
+        assert(gui.AbsoluteSize.Y==game:GetService("GuiService").TopbarInset.Height)
+        assert(gui.AbsolutePosition.Y==0)
+        gui.IgnoreGuiInset=true
+        gui.DisplayOrder = 2
+        local bg = Instance.new("Frame",gui)
+        bg.Size = UDim2.fromScale(1,1)
+        bg.BackgroundColor3 = Color3.new(1,0,0)
+        assert(bg.Parent==gui and gui.Parent==root)
+        assert(bg.AbsoluteSize==Vector2.new(1280,720))
+        local list = Instance.new("UIListLayout",bg)
+        list.Padding = UDim.new(0,10)
+        list.SortOrder = Enum.SortOrder.LayoutOrder
+        local first = Instance.new("Frame",bg)
+        first.Size = UDim2.fromOffset(100,100)
+        first.BackgroundColor3 = Color3.new(0,1,0)
+        first.ClipsDescendants = true
+        Instance.new("UICorner",first).CornerRadius=UDim.new(0,30)
+        local image=Instance.new("ImageLabel",first)
+        image.ImageContent=solid(0xffff0000)
+        image.Position=UDim2.fromOffset(50,50)
+        image.Size=UDim2.fromOffset(150,150)
+        local text=Instance.new("TextLabel",bg)
+        text.LayoutOrder=1
+        text.Text="MENU"
+        text.TextScaled=true
+        text.Size=UDim2.fromOffset(200,60)
+        text.BackgroundColor3=Color3.new()
+        text.TextColor3=Color3.new(1,1,1)
+        assert(text.AbsolutePosition==Vector2.new(0,110))
+        local other=Instance.new("ScreenGui",root)
+        Instance.new("Frame",other).Size=UDim2.fromScale(1,1)
+        local hidden=Instance.new("Frame",bg)
+        hidden.Visible=false
+        hidden.Size=UDim2.fromScale(1,1)
+    ]])"#
+    );
+    let r = run(
+        tmp.path(),
+        &["--capture", "image", "--capture-player", "1", "-e", &src],
+        true,
+    );
+    if Command::new("ffmpeg").arg("-version").output().is_err() {
+        return;
+    }
+    let rgb = pixels(path(&r));
+    let pixel = |x: usize, y: usize| {
+        let i = (y * 1280 + x) * 3;
+        &rgb[i..i + 3]
+    };
+    assert_eq!(pixel(1, 1), [255, 0, 0]);
+    assert_eq!(pixel(25, 25), [0, 255, 0]);
+    assert_eq!(pixel(75, 75), [0, 0, 255]);
+    assert_eq!(pixel(125, 75), [255, 0, 0]);
+    assert!((112..168).any(|y| (2..198).any(|x| pixel(x, y)[1] > 200)));
+}
+
+#[test]
+fn grid_and_text_sizes_survive_replay() {
+    let tmp = tempfile::tempdir().unwrap();
+    let src = r#"headless.runClients([[
+ local gui=Instance.new("ScreenGui",game.Players.LocalPlayer.PlayerGui)
+ gui.ScreenInsets=Enum.ScreenInsets.None
+ local frame=Instance.new("Frame",gui)
+ frame.Size=UDim2.fromOffset(240,240)
+ local grid=Instance.new("UIGridLayout",frame)
+ grid.CellSize=UDim2.fromOffset(100,80)
+ grid.CellPadding=UDim2.fromOffset(12,8)
+ for i=1,3 do
+ local item=Instance.new("Frame",frame)
+ item.LayoutOrder=i
+ if i==3 then assert(item.AbsolutePosition==Vector2.new(0,88),tostring(item.AbsolutePosition)) end
+ end
+ assert(grid.AbsoluteContentSize==Vector2.new(212,168),tostring(grid.AbsoluteContentSize))
+ local t=Instance.new("TextLabel",gui)
+ t.Size=UDim2.fromOffset(0,0)
+ t.AutomaticSize=Enum.AutomaticSize.XY
+ t.TextSize=24
+ t.Text="Missions"
+ assert(t.TextBounds.X>20 and t.TextBounds==t.AbsoluteSize,tostring(t.TextBounds))
+ ]])"#;
+    let r = run(
+        tmp.path(),
+        &["--capture", "replay", "--capture-player", "1", "-e", src],
+        true,
+    );
+    assert!(fs::read_to_string(path(&r)).unwrap().contains("Missions"));
+    if Command::new("ffmpeg").arg("-version").output().is_ok() {
+        play(tmp.path(), path(&r), "ui.mp4", true)
+    }
+}
+
+#[test]
+fn surface_gui_text_projects_onto_transparent_part_and_replays() {
+    let tmp = tempfile::tempdir().unwrap();
+    let src = r#"headless.runClients([[
+        workspace.CurrentCamera.CFrame=CFrame.new(0,0,12)
+        workspace.CurrentCamera.FieldOfView=60
+        local part=Instance.new("Part",workspace)
+        part.Anchored=true
+        part.Size=Vector3.new(4,4,1)
+        part.Transparency=1
+        local gui=Instance.new("SurfaceGui",game.Players.LocalPlayer.PlayerGui)
+        gui.Adornee=part
+        gui.Face=Enum.NormalId.Back
+        gui.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud
+        gui.PixelsPerStud=16
+        local plus=Instance.new("TextLabel",gui)
+        plus.Size=UDim2.fromScale(1,1)
+        plus.BackgroundTransparency=1
+        plus.Text="+"
+        plus.TextColor3=Color3.new(1,0,0)
+        plus.TextSize=32
+        assert(plus.AbsoluteSize==Vector2.new(64,64))
+        local disabled=Instance.new("SurfaceGui",part)
+        disabled.Enabled=false
+        disabled.Face=gui.Face
+        Instance.new("Frame",disabled).Size=UDim2.fromScale(1,1)
+    ]])"#;
+    for mode in ["image", "replay"] {
+        let r = run(
+            tmp.path(),
+            &["--capture", mode, "--capture-player", "1", "-e", src],
+            true,
+        );
+        if Command::new("ffmpeg").arg("-version").output().is_err() {
+            continue;
+        }
+        let rgb = if mode == "image" {
+            pixels(path(&r))
+        } else {
+            play(tmp.path(), path(&r), "panel.mp4", true);
+            pixels(tmp.path().join("panel.mp4").to_str().unwrap())
+        };
+        let red = rgb
+            .chunks_exact(3)
+            .enumerate()
+            .filter(|(_, c)| c[0] > 180 && c[1] < 80 && c[2] < 80)
+            .map(|(i, _)| i)
+            .collect::<Vec<_>>();
+        assert!(red.len() > 50);
+        assert!(
+            red.iter()
+                .all(|i| (585..695).contains(&(i % 1280)) && (305..415).contains(&(i / 1280)))
+        );
+    }
+}

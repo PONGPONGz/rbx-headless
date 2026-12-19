@@ -120,11 +120,12 @@ See [native recording setup](docs/native.md) for permissions and prerequisites.
 
 ## Record a replay or video
 
-Capture starts **off**. Record the scene for later or render a windowless MP4 while the test runs. The renderer draws simplified 3D server geometry, or one client's view with decals and billboard sprites when you add `--capture-player 1`. Use `--capture image` for a single PNG. Video requires FFmpeg with libx264.
+Capture starts **off**. Record the scene for later or render a windowless MP4 while the test runs. Add `--capture-player 1` to draw one client's view with decals, billboard sprites and [ScreenGui overlays](docs/capture.md#screen-ui). Use `--capture image` for a single PNG. Video requires FFmpeg with libx264.
 
 ```sh
 rbx-headless --empty --capture replay examples/conveyor.test.luau
 rbx-headless --empty --capture render examples/conveyor.test.luau
+rbx-headless --empty --capture image --capture-player 1 examples/ui.test.luau
 ```
 
 [Export a replay, change the camera and see the limits](docs/capture.md).

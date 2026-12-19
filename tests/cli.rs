@@ -925,3 +925,30 @@ fn zstd_reads_every_frame_and_rejects_corrupt_data() {
         assert(#unpack(body .. "/g==") == 620)"#;
     run(&["--empty", "-e", src], 0);
 }
+
+#[test]
+fn topbar_alias_repair_is_scoped_and_preserves_existing_methods() {
+    run(
+        &[
+            "--empty",
+            "-e",
+            r#"
+        local root=Instance.new("Folder")
+        local packages=Instance.new("Folder",root)
+        packages.Name="Packages"
+        local module=Instance.new("ModuleScript",packages)
+        module.Name="Janitor"
+        module.Source=[[return {ClassName="Janitor",__index={Clean=function() end,Add=function() end,add=function() end}}]]
+        root.Name="Other"
+        assert(require(module).__index.clean==nil)
+        root.Name="TopbarPlus"
+        local copy=module:Clone()
+        copy.Parent=packages
+        local methods=require(copy).__index
+        assert(methods.clean==methods.Clean and methods.add~=methods.Add)
+        assert(headless.limits.topbarJanitorAlias==1)
+    "#,
+        ],
+        0,
+    );
+}

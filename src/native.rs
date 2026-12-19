@@ -47,6 +47,8 @@ pub fn run(args: &Args, opts: &Options) -> Result<()> {
 }
 
 #[cfg(any(target_os = "macos", windows))]
+pub(crate) use platform::installed;
+#[cfg(any(target_os = "macos", windows))]
 mod platform {
     use super::*;
     use crate::{prepare, supervisor};
@@ -66,11 +68,11 @@ mod platform {
     }
 
     #[cfg(target_os = "macos")]
-    fn installed() -> Option<PathBuf> {
+    pub(crate) fn installed() -> Option<PathBuf> {
         Some("/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio".into())
     }
     #[cfg(windows)]
-    fn installed() -> Option<PathBuf> {
+    pub(crate) fn installed() -> Option<PathBuf> {
         let mut candidates = Vec::new();
         for base in ["LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)"]
             .iter()

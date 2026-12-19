@@ -2,9 +2,12 @@
 //! textures and billboard sprites, from the captured player's camera or from a
 //! fitted orthographic view of the server scene.
 use super::{Billboard, ImageData, Item, Part, Sample, Scene, Surface};
+mod screen;
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use glam::{Mat3, Vec2, Vec3, Vec4, vec2, vec3, vec4};
+pub(super) use screen::Screen;
+pub(crate) use screen::install_measure;
 use std::{
     collections::HashMap,
     io::Write,
@@ -52,6 +55,7 @@ pub(super) struct Movie {
     depth: Vec<f32>,
     fragments: Vec<Fragment>,
     textures: HashMap<u32, Texture>,
+    fonts: Option<screen::Fonts>,
 }
 
 fn encoder(extra: &[&str], fps: &str, path: &Path) -> Result<Child> {
@@ -118,6 +122,7 @@ impl Movie {
             depth: vec![0.; W * H],
             fragments: Vec::new(),
             textures: HashMap::new(),
+            fonts: None,
         }
     }
     pub(super) fn load(&mut self, images: &[ImageData]) -> Result<()> {
@@ -159,7 +164,10 @@ impl Movie {
                 self.part(&cam, p);
             }
             for (layer, d) in p.decals.iter().flatten().enumerate() {
-                if let Some(texture) = textures.get(&d.image) {
+                if let Some(canvas) = &d.canvas {
+                    let texture = canvas.texture(&textures, &mut self.fonts);
+                    self.surface(&cam, p, d, layer, &texture);
+                } else if let Some(texture) = d.image.and_then(|id| textures.get(&id)) {
                     self.surface(&cam, p, d, layer, texture);
                 }
             }
@@ -181,6 +189,9 @@ impl Movie {
             self.billboard(&cam, eye, b, &textures);
         }
         self.blend();
+        if let Some(screen) = &s.screen {
+            screen.draw(&mut self.rgb, &textures, &mut self.fonts);
+        }
         self.textures = textures;
         if let Output::Video(child) = &mut self.output {
             let pipe = child.stdin.as_mut().unwrap();

@@ -59,6 +59,27 @@ The renderer draws blocks, wedges, cylinders and balls with directional shading 
 
 Images must be `EditableImage` objects. Asset IDs are not downloaded and draw nothing. Set a part's CFrame to move and rotate it. If you set Position separately, it takes precedence over CFrame translation in the recording.
 
-The simulator does not generate avatars for connected players. A script has to create their visible parts. Logic tests with no parts show a blank background. Terrain, text, ScreenGui and SurfaceGui, particles, Lighting settings, shadows, materials and Studio physics are outside this renderer.
+- `SurfaceGui` frames, labels and images on box faces use the same drawing code as screen UI. Set the parent or Adornee to a part. Both fixed CanvasSize and PixelsPerStud are supported. The longest rasterized side is capped at 2048 pixels. Surfaces use decal lighting and depth testing, including when AlwaysOnTop is set.
+
+The simulator does not generate avatars for connected players. A script has to create their visible parts. Terrain, billboard text, particles, Lighting settings, shadows, materials and Studio physics are outside this renderer.
+
+## Screen UI
+
+Render the [sample menu](../examples/ui.test.luau) without Studio or a place file.
+
+```sh
+rbx-headless --empty --capture image --capture-player 1 examples/ui.test.luau
+```
+
+![Daily missions menu rendered by the headless CLI](ui-example.png)
+
+The selected client's enabled `ScreenGui` trees under `PlayerGui` draw over the 3D scene in PNGs, videos and replays. An empty Workspace is fine. In a test, create the UI in `headless.runClients` or `headless.client`. With `--play`, clients also receive the initial contents of StarterGui.
+
+- Frames, buttons, labels and text boxes support visibility, DisplayOrder, sibling or global ZIndex, anchors, rotation, transparency, rectangular clipping, rounded corners, strokes and gradients.
+- Layout uses the same geometry as AbsolutePosition and AbsoluteSize. It approximates list and grid placement, padding, scale, aspect and size constraints, scrolling offsets and automatic text sizing. The logical viewport defaults to 1280 × 720. Setting `headless.viewport` changes layout, which is stretched to the fixed 1280 × 720 output.
+- Text supports alignment, wrapping, scaling and outlines. TextBounds uses the renderer's font metrics. Gotham, Montserrat, Arcade and FredokaOne use locally installed Studio fonts when available. System font substitutions can change line breaks on other machines. RichText styling is stripped.
+- ImageLabel and ImageButton support EditableImage content, sprite rectangles, tint, Stretch, Fit and Crop. Remote asset IDs, nine-slice and tile rendering are unsupported.
+
+The default desktop top inset is 58 logical pixels, measured in a Studio playtest. Set `headless.guiInset = Vector2.zero` for a different environment or set `IgnoreGuiInset` on individual screens. Device cutouts, flex layout, automatic container sizing, native scrollbars and CoreGui are unsupported. Use the [Studio recorder](native.md) to check exact appearance.
 
 See [MCP capture](mcp.md#record-a-session) to change mode mid-session. The [agent skill](../skills/rbx-headless/SKILL.md) uses these same controls.

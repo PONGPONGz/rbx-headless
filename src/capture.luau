@@ -38,7 +38,7 @@ return function(host, emit, fps, still)
 		end
 		return id
 	end
-	local function surfaces(p, images)
+	local function surfaces(p, images, panels)
 		local list = {}
 		for _, child in p:GetChildren() do
 			local isTexture = child:IsA("Texture")
@@ -59,6 +59,12 @@ return function(host, emit, fps, still)
 						then { child.StudsPerTileU, child.StudsPerTileV, child.OffsetStudsU, child.OffsetStudsV }
 						else nil,
 				})
+			end
+		end
+		for _, gui in panels[p] or {} do
+			local canvas = host.screen(host, gui, images, imageOf, rgb)
+			if canvas then
+				table.insert(list, { face = gui.Face.Name, canvas = canvas, color = { 1, 1, 1 }, opacity = 1 })
 			end
 		end
 		return if #list > 0 then list else nil
@@ -165,11 +171,27 @@ return function(host, emit, fps, still)
 		local root, isClient = host.captureTarget(final)
 		local world = root:GetService("Workspace")
 		local parts, boards, images = {}, {}, {}
+		local panels = {}
 		local function scan(container)
 			for _, gui in container:GetDescendants() do
 				if gui:IsA("BillboardGui") then
 					assert(#boards < 10000, "Capture exceeds 10000 billboards")
 					table.insert(boards, billboard(gui, world, images))
+				elseif gui:IsA("SurfaceGui") and gui.Enabled then
+					local part = gui.Adornee or gui.Parent
+					if part and part:IsA("BasePart") then
+						panels[part] = panels[part] or {}
+						table.insert(panels[part], gui)
+					end
+				end
+			end
+		end
+		scan(world)
+		local player = isClient and root:GetService("Players").LocalPlayer
+		if player then
+			for _, child in player:GetChildren() do
+				if child:IsA("PlayerGui") then
+					scan(child)
 				end
 			end
 		end
@@ -177,7 +199,7 @@ return function(host, emit, fps, still)
 			if not p:IsA("BasePart") or p:IsA("Terrain") then
 				continue
 			end
-			local decals = surfaces(p, images)
+			local decals = surfaces(p, images, panels)
 			if p.Transparency >= 1 and not decals then
 				continue
 			end
@@ -210,17 +232,12 @@ return function(host, emit, fps, still)
 				decals = decals,
 			})
 		end
-		scan(world)
-		local player = isClient and root:GetService("Players").LocalPlayer
-		local gui = player and player:FindFirstChildOfClass("PlayerGui")
-		if gui then
-			scan(gui)
-		end
 		local view, players, messages, datastore = host.view()
 		local center = view and view.center
 		local camera = isClient and world.CurrentCamera
 		return {
 			parts = parts,
+			screen = if player then host.screen(host, player, images, imageOf, rgb) else nil,
 			billboards = if #boards > 0 then boards else nil,
 			images = if #images > 0 then images else nil,
 			perspective = if camera and not view
@@ -236,13 +253,15 @@ return function(host, emit, fps, still)
 			pitch = view and view.pitch,
 		}
 	end
-	host.setSampler(if still then nil else function(to)
-		local due = math.ceil((to - start) * fps - 1e-7)
-		if due > frames then
-			emit(snapshot(), due - frames)
-			frames = due
-		end
-	end)
+	host.setSampler(if still
+		then nil
+		else function(to)
+			local due = math.ceil((to - start) * fps - 1e-7)
+			if due > frames then
+				emit(snapshot(), due - frames)
+				frames = due
+			end
+		end)
 	return function()
 		host.setSampler(nil)
 		-- Preserve the final pose even for zero-duration checks and assertions.
