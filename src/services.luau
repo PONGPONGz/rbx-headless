@@ -267,7 +267,8 @@ return function(host, env, heartbeat, signal)
 	method("BasePart", "GetVelocityAtPosition", function(p, point)
 		return p.AssemblyLinearVelocity + p.AssemblyAngularVelocity:Cross(point - p.AssemblyCenterOfMass)
 	end)
-	local overrides = setmetatable({}, { __mode = "k" })
+	-- Strong keys: an instance in the tree may have no Luau references.
+	local overrides = {}
 	local function attachmentBase(o)
 		local parent = o.Parent
 		return if parent and parent:IsA("BasePart") then parent.CFrame else CFrame.identity
@@ -298,7 +299,7 @@ return function(host, env, heartbeat, signal)
 		end
 	end
 	function host.forget(o)
-		contentRefs[o], images[o], audioPlaying[o] = nil, nil, nil
+		overrides[o], contentRefs[o], images[o], audioPlaying[o] = nil, nil, nil, nil
 	end
 	function host.deviceWrite(o, k, v)
 		local name = contentNames[k] or k

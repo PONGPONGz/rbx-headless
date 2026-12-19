@@ -12,7 +12,9 @@ return function(host, env, world, heartbeat, signal)
 	end
 	env.RaycastParams = { new = params }
 	env.OverlapParams = { new = params }
-	local signals = setmetatable({}, { __mode = "k" })
+	-- Strong keys: an instance in the tree may have no Luau references.
+	local signals = {}
+	local scales, vel, owners = {}, {}, {}
 	local function changed(obj, key)
 		local s = signals[obj]
 		if s and s[key] then
@@ -417,7 +419,13 @@ return function(host, env, world, heartbeat, signal)
 		else
 			removed[o] = {}
 		end
-		signals[o] = nil
+		local s = signals[o]
+		if s then
+			for _, ev in s do
+				ev:clear()
+			end
+		end
+		signals[o], scales[o], vel[o], owners[o] = nil, nil, nil, nil
 		if host.forget then
 			host.forget(o)
 		end
@@ -704,10 +712,7 @@ return function(host, env, world, heartbeat, signal)
 			end
 		end)
 	end)
-	local function weak()
-		return setmetatable({}, { __mode = "k" })
-	end
-	local scales, vel, rigs, owners = weak(), weak(), {}, weak()
+	local rigs = {}
 	local V = Vector3.new
 	local zero = Vector3.zero
 	local up = Vector3.yAxis

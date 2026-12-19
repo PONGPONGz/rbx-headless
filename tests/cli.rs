@@ -910,6 +910,97 @@ fn audio_keeps_playing_without_luau_references() {
 }
 
 #[test]
+fn listeners_and_instance_state_survive_gc_until_destroyed() {
+    run(
+        &[
+            "--empty",
+            "--players",
+            "1",
+            "-e",
+            r#"
+        headless.runClients([[
+            local player = game.Players.LocalPlayer
+            local playerGui = player:FindFirstChildOfClass("PlayerGui") or Instance.new("PlayerGui", player)
+            local gui = Instance.new("ScreenGui")
+            gui.Parent = playerGui
+            local hits = { lost = 0, kept = 0 }
+            do
+                local b = Instance.new("TextButton")
+                b.Name = "Lost"
+                b.Parent = gui
+                b.Activated:Connect(function() hits.lost += 1 end)
+            end
+            local kept = Instance.new("TextButton")
+            kept.Name = "Kept"
+            kept.Parent = gui
+            kept.Activated:Connect(function() hits.kept += 1 end)
+
+            do
+                local uis = game:GetService("UserInputService")
+                uis.TouchEnabled = true
+                local p = Instance.new("Part")
+                p.Name = "SpinPart"
+                p.Parent = workspace
+                p.AssemblyAngularVelocity = Vector3.new(1, 2, 3)
+                p.AssemblyLinearVelocity = Vector3.new(4, 5, 6)
+                local m = Instance.new("Model")
+                m.Name = "ScaledModel"
+                m.Parent = workspace
+                local mp = Instance.new("Part")
+                mp.Parent = m
+                m:ScaleTo(2)
+            end
+
+            for i = 1, 200 do local _ = table.create(20000, i) end
+            task.wait(0.1)
+
+            gui.Lost.Activated:fire()
+            gui.Kept.Activated:fire()
+            assert(hits.lost == 1 and hits.kept == 1, `lost={hits.lost} kept={hits.kept}`)
+            assert(game:GetService("UserInputService").TouchEnabled == true)
+            assert(workspace.SpinPart.AssemblyAngularVelocity == Vector3.new(1, 2, 3))
+            assert(workspace.SpinPart.AssemblyLinearVelocity == Vector3.new(4, 5, 6))
+            assert(workspace.ScaledModel:GetScale() == 2)
+
+            local lostBtn = gui.Lost
+            local lostEvent = lostBtn.Activated
+            lostBtn:Destroy()
+            lostEvent:fire()
+            assert(hits.lost == 1, "destroyed button should not fire old listeners")
+        ]])
+        task.wait(0.2)
+    "#,
+        ],
+        0,
+    );
+}
+
+#[test]
+fn play_error_names_players_flag_and_version_shows_commit() {
+    let r = run(&["--empty", "--players", "1", "-e", "headless.play(1, false)"], 1);
+    let err = r["results"][0]["log"].as_str().unwrap_or("");
+    assert!(
+        err.contains("--players 0"),
+        "expected --players 0 hint in error, got: {err}"
+    );
+
+    let out = Command::new(env!("CARGO_BIN_EXE_rbx-headless"))
+        .arg("--version")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let version = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        version.contains(env!("CARGO_PKG_VERSION")),
+        "missing pkg version: {version}"
+    );
+    assert!(
+        version.contains('(') && version.contains(')'),
+        "missing commit hash in --version: {version}"
+    );
+}
+
+#[test]
 fn zstd_reads_every_frame_and_rejects_corrupt_data() {
     let src = r#"local encoding = game:GetService("EncodingService")
         local function unpack(text)

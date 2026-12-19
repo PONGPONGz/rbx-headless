@@ -360,7 +360,7 @@ end
 function headless.play(count, serverOnly)
 	assert(
 		not host.playing and not next(started) and #players:GetPlayers() == 0,
-		"Play needs a fresh zero-player session"
+		"Play needs a fresh zero-player session (pass --players 0)"
 	)
 	host.playing, host.noClients = true, serverOnly
 	if not workspace:FindFirstChildOfClass("Terrain") then
