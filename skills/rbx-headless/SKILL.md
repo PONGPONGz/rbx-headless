@@ -48,10 +48,12 @@ A native clip runs the place's own scripts. The headless Luau API and scene JSON
 
 ## Headless modes
 
-Version 0.3+ supports scene capture. If both a scene and a simulated movie are requested, record once and export the replay. Add `--yaw 65` for a different angle. The renderer shows simplified server Workspace parts. Add `--capture-player 1` for that client's camera, decals and billboard sprites, and use `--capture image` for one PNG. Empty scenes show only the background. No virtual time means one frame. Read each JSON result's `passed`, `test`, `seed`, `log` and optional `capture.path` even on exit code 1. Keep recordings local.
+Version 0.3+ supports scene capture. If both a scene and a simulated movie are requested, record once and export the replay. Add `--yaw 65` for a different angle. The renderer shows simplified server Workspace parts. Empty scenes show only the background. No virtual time means one frame. Read each JSON result's `passed`, `test`, `seed`, `log` and optional `capture.path` even on exit code 1. Keep recordings local.
+
+## Look at the interface
+
+`headless.screenshot(player, {Path = "shop"})` draws a player's ScreenGuis, and `--screenshots DIR` says where it is saved. Read the PNG file to check a layout. In an MCP session call `take_screenshot`, which returns the image. The 3D world is not drawn.
 
 ## Active MCP sessions
-
-Test a reachable control with `headless.tap(player, button)` using the button from `headless.clientGame(player)`. For a capture point use `headless.tap(player, Vector2.new(120, 98))`. Call `simulate_pointer` over MCP with `{"session":"server-1","userId":1,"action":"tap","x":120,"y":98}` or replace x and y with a client button path. Use the actual session and user IDs. For a drag send down, move and up in order. Mouse is the default. Specify `"device":"touch"` on each touch step. Use scroll with a signed amount for the mouse wheel. Assert the resulting game state.
 
 Launch MCP with `--capture-dir DIR` to allow recording. Call `set_capture` with `{"session":"server-1","mode":"replay"}` or `"render"` only when requested, using the real ID. Run the requested actions and advance virtual time. Switching modes saves the prior file at `saved.path`. Set `"off"` to finish before restoring or disconnecting. Native recording is a separate CLI command.

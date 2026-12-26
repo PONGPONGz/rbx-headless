@@ -15,7 +15,13 @@ impl Agent {
     }
     fn with_options(extra: &[&str]) -> Self {
         let mut proc = Command::new(env!("CARGO_BIN_EXE_rbx-headless"))
-            .args(["mcp", "--timeout", "2"])
+            .arg("mcp")
+            // A short wall budget per call, unless the test sets its own.
+            .args(if extra.contains(&"--timeout") {
+                Vec::new()
+            } else {
+                vec!["--timeout", "2"]
+            })
             .args(if extra.contains(&"-p") {
                 Vec::new()
             } else {
@@ -65,68 +71,6 @@ impl Drop for Agent {
     }
 }
 #[test]
-fn pointer_actions_reach_client_controls_and_world() {
-    let mut a = Agent::start();
-    let s = a.call("start_server", json!({}))["session"].clone();
-    a.call(
-        "spawn_player",
-        json!({"session":s,"userId":42,"name":"River"}),
-    );
-    a.call(
-        "execute_luau",
-        json!({"session":s,"userId":42,"code":r#"
-        local gui = Instance.new("ScreenGui", game.Players.LocalPlayer.PlayerGui)
-        local b = Instance.new("TextButton", gui)
-        b.Size = UDim2.fromOffset(100, 50)
-        _G.events = {}
-        b.Activated:Connect(function(i) table.insert(_G.events, i.UserInputType.Name) end)
-        game:GetService("UserInputService").InputChanged:Connect(function(i)
-            table.insert(_G.events, i.Position.Z)
-        end)
-    "#}),
-    );
-    for amount in [-1_000_000_001, 1_000_000_001] {
-        let invalid = a.request(
-            "tools/call",
-            json!({"name":"simulate_pointer","arguments":{
-                "session":s,"userId":42,"action":"scroll","x":0,"y":0,"amount":amount
-            }}),
-        );
-        assert_eq!(invalid["error"]["code"], -32602);
-    }
-    let rejected = a.request(
-        "tools/call",
-        json!({"name":"simulate_pointer","arguments":{
-            "session":s,"userId":42,"action":"scroll","device":"touch","x":0,"y":0,"amount":1
-        }}),
-    );
-    assert_eq!(rejected["result"]["isError"], true);
-    assert!(
-        rejected["result"]["content"][0]["text"]
-            .as_str()
-            .unwrap()
-            .contains("Scroll requires mouse")
-    );
-    for mut args in [
-        json!({"action":"tap","path":"Players.River.PlayerGui.ScreenGui.TextButton","device":"touch"}),
-        json!({"action":"tap","x":50,"y":83}),
-        json!({"action":"down","x":50,"y":83}),
-        json!({"action":"move","x":300,"y":300}),
-        json!({"action":"up","x":300,"y":300}),
-        json!({"action":"scroll","x":300,"y":300,"amount":-1}),
-    ] {
-        args["session"] = s.clone();
-        args["userId"] = json!(42);
-        a.call("simulate_pointer", args);
-    }
-    let r = a.call(
-        "execute_luau",
-        json!({"session":s,"userId":42,"code":"return _G.events"}),
-    );
-    assert_eq!(r["value"], json!(["Touch", "MouseButton1", 0, -1]));
-}
-
-#[test]
 fn tools_session_isolation_remote_actions_and_restore() {
     let mut a = Agent::start();
     assert_eq!(
@@ -134,7 +78,7 @@ fn tools_session_isolation_remote_actions_and_restore() {
             .as_array()
             .unwrap()
             .len(),
-        18
+        19
     );
     let bad = a.request(
         "tools/call",
@@ -336,7 +280,8 @@ fn agent_plays_fresh_session_and_replays_join() {
         json!({"session":s,"players":2,"seconds":0.1}),
     );
     assert_eq!(play["value"]["players"], 2);
-    assert_eq!(play["value"]["clientScripts"].as_array().unwrap().len(), 2);
+    // Each client's ReplicatedFirst script and its character's default Animate.
+    assert_eq!(play["value"]["clientScripts"].as_array().unwrap().len(), 4);
     a.call("snapshot_state", json!({"session":s,"name":"live"}));
     a.call("spawn_player", json!({"session":s,"userId":9}));
     assert_eq!(
@@ -355,7 +300,8 @@ fn agent_plays_fresh_session_and_replays_join() {
 
 #[test]
 fn project_can_be_played_in_one_agent_call() {
-    let mut a = Agent::with_options(&["-p", "examples/play"]);
+    // Building and playing the project is slow on CI runners.
+    let mut a = Agent::with_options(&["--timeout", "30", "-p", "examples/play"]);
     let result = a.call("start_server", json!({"play":true,"players":2,"seconds":1}));
     assert_eq!(result["value"]["messages"], 2);
     assert_eq!(result["value"]["players"], 2);
@@ -367,16 +313,100 @@ fn project_can_be_played_in_one_agent_call() {
 }
 
 #[test]
-fn mcp_play_error_hints_start_server_instead_of_cli_flag() {
-    let mut a = Agent::start();
+fn a_session_draws_its_players_screen() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut a = Agent::with_options(&["--screenshots", dir.path().to_str().unwrap()]);
     let s = a.call("start_server", json!({}))["session"].clone();
-    let res = a.request(
-        "tools/call",
-        json!({"name": "play_session", "arguments": {"session": s, "players": 1, "seconds": 0.1}}),
-    );
-    let msg = res["result"]["content"][0]["text"].as_str().unwrap_or("");
+    let before = a.call("snapshot_state", json!({"session":s,"name":"before"}));
+    let shot = |a: &mut Agent, args: Value| {
+        a.request(
+            "tools/call",
+            json!({"name":"take_screenshot","arguments":args}),
+        )["result"]
+            .clone()
+    };
+    let r = shot(&mut a, json!({"session":s,"scale":0.5,"world":false}));
+    assert_eq!(r["content"][0]["type"], "image");
+    assert_eq!(r["content"][0]["mimeType"], "image/png");
     assert!(
-        msg.contains("start_server") && !msg.contains("--players 0"),
-        "expected MCP hint without CLI flag, got: {msg}"
+        r["content"][0]["data"]
+            .as_str()
+            .unwrap()
+            .starts_with("iVBORw0KGgo")
+    );
+    assert_eq!(r["structuredContent"]["width"], 640);
+    assert_eq!(dir.path().read_dir().unwrap().count(), 0);
+    let r = shot(&mut a, json!({"session":s,"path":"menu","userId":1}));
+    assert_eq!(r["isError"], false, "{r}");
+    assert!(dir.path().join("menu.png").is_file());
+    assert_eq!(
+        shot(&mut a, json!({"session":s,"path":"../menu"}))["isError"],
+        true
+    );
+    assert_eq!(
+        shot(&mut a, json!({"session":s,"userId":99}))["isError"],
+        true
+    );
+    // Without the interface nothing of it shows.
+    let bare = json!({"session":s,"scale":0.1,"world":false,"interface":false});
+    let empty = shot(&mut a, bare.clone())["content"][0]["data"].clone();
+    let gui = "local p = headless.create('PlayerGui') p.Parent = game.Players:GetPlayers()[1] local g = Instance.new('ScreenGui') local f = Instance.new('Frame') f.Size = UDim2.fromScale(1, 1) f.Parent = g g.Parent = p";
+    a.call("execute_luau", json!({"session":s,"code":gui}));
+    let all = json!({"session":s,"scale":0.1,"world":false});
+    assert_ne!(shot(&mut a, all)["content"][0]["data"], empty);
+    assert_eq!(shot(&mut a, bare)["content"][0]["data"], empty);
+    a.call("restore_state", json!({"session":s,"name":"before"}));
+    // It is no step of the session.
+    let r = a.call("snapshot_state", json!({"session":s,"name":"after"}));
+    assert_eq!(r["steps"], before["steps"]);
+}
+
+#[test]
+fn a_session_records_what_its_players_hear() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut a = Agent::with_options(&["--recordings", dir.path().to_str().unwrap()]);
+    let s = a.call("start_server", json!({}))["session"].clone();
+    let code = "headless.soundLengths = { ['rbxassetid://1'] = 1 } headless.waveforms = { ['rbxassetid://1'] = function(t) return math.sin(2 * math.pi * 440 * t) end } local s = Instance.new('Sound') s.SoundId, s.Name, s.Volume, s.Parent = 'rbxassetid://1', 'Tone', 1, workspace";
+    a.call("execute_luau", json!({"session":s,"code":code}));
+    let record = |a: &mut Agent, args: Value| {
+        a.request(
+            "tools/call",
+            json!({"name":"record_sound","arguments":args}),
+        )["result"]
+            .clone()
+    };
+    let r = record(&mut a, json!({"session":s,"seconds":1}));
+    assert_eq!(r["structuredContent"]["value"]["loudness"], -120.0, "{r}");
+    assert_eq!(r["content"].as_array().unwrap().len(), 1);
+    a.call(
+        "execute_luau",
+        json!({"session":s,"code":"workspace.Tone:Play()"}),
+    );
+    let r = record(
+        &mut a,
+        json!({"session":s,"seconds":2,"path":"tone","audio":true}),
+    );
+    let heard = &r["structuredContent"];
+    assert_eq!(heard["value"]["seconds"], 2.0, "{r}");
+    let each: Vec<f64> = (0..2)
+        .map(|i| heard["value"]["perSecond"][i].as_f64().unwrap())
+        .collect();
+    // A full sine is 3 dB below the loudest, and one channel 3 dB less on two. It ends after
+    // the first second.
+    assert!((each[0] + 6.0).abs() < 0.2 && each[1] == -120.0, "{each:?}");
+    assert_eq!(r["content"][1]["type"], "audio");
+    assert_eq!(r["content"][1]["mimeType"], "audio/wav");
+    assert!(
+        r["content"][1]["data"]
+            .as_str()
+            .unwrap()
+            .starts_with("UklGR")
+    );
+    assert!(heard["sound"].is_null());
+    let size = dir.path().join("tone.wav").metadata().unwrap().len();
+    assert_eq!(size, 44 + 2 * 48000 * 4);
+    assert_eq!(
+        record(&mut a, json!({"session":s,"seconds":1,"path":"../tone"}))["isError"],
+        true
     );
 }

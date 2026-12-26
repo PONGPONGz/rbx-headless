@@ -1,0 +1,2558 @@
+{
+ "_about": "How tests/parity.rs makes an object of each Roblox class to probe, and the area it is shown under. A class with no probe cannot be made in the simulator. It still counts, with every member missing, and so does a class that is not listed here. A class with \"refused\" is one no game script can get in Roblox either: that expression is the way to one, and Studio answers it with \"error\". The test checks the simulator raises the same error, and the class is listed apart instead of counted. \"raises\" names members that Studio lists but whose use raises the given error in every script: they count when the simulator raises the same one.",
+ "classes": [
+  {
+   "class": "Object",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"Folder\")"
+  },
+  {
+   "class": "Instance",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"Folder\")"
+  },
+  {
+   "class": "ServiceProvider",
+   "area": "Scripts and instances",
+   "probe": "game"
+  },
+  {
+   "class": "DataModel",
+   "area": "Scripts and instances",
+   "probe": "game"
+  },
+  {
+   "class": "Folder",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"Folder\")"
+  },
+  {
+   "class": "Model",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"Model\")"
+  },
+  {
+   "class": "PVInstance",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"Part\")"
+  },
+  {
+   "class": "IntValue",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"IntValue\")"
+  },
+  {
+   "class": "StringValue",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"StringValue\")"
+  },
+  {
+   "class": "BoolValue",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"BoolValue\")"
+  },
+  {
+   "class": "NumberValue",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"NumberValue\")"
+  },
+  {
+   "class": "ObjectValue",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"ObjectValue\")"
+  },
+  {
+   "class": "LuaSourceContainer",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"ModuleScript\")"
+  },
+  {
+   "class": "BaseScript",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"Script\")"
+  },
+  {
+   "class": "Script",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"Script\")"
+  },
+  {
+   "class": "LocalScript",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"LocalScript\")"
+  },
+  {
+   "class": "ModuleScript",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"ModuleScript\")"
+  },
+  {
+   "class": "CollectionService",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"CollectionService\")"
+  },
+  {
+   "class": "Debris",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"Debris\")"
+  },
+  {
+   "class": "RunService",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"RunService\")"
+  },
+  {
+   "class": "Actor",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"Actor\")"
+  },
+  {
+   "class": "ScriptContext",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"ScriptContext\")"
+  },
+  {
+   "class": "LogService",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"LogService\")"
+  },
+  {
+   "class": "Logger",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"LogService\"):GetLogger(\"parity\")"
+  },
+  {
+   "class": "Stats",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"Stats\")"
+  },
+  {
+   "class": "ReplicatedFirst",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"ReplicatedFirst\")"
+  },
+  {
+   "class": "ContentProvider",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"ContentProvider\")"
+  },
+  {
+   "class": "SharedTableRegistry",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"SharedTableRegistry\")"
+  },
+  {
+   "class": "ConfigService",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"ConfigService\")"
+  },
+  {
+   "class": "ConfigSnapshot",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"ConfigService\"):GetConfigAsync()"
+  },
+  {
+   "class": "Vector3Value",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"Vector3Value\")"
+  },
+  {
+   "class": "CFrameValue",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"CFrameValue\")"
+  },
+  {
+   "class": "Color3Value",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"Color3Value\")"
+  },
+  {
+   "class": "BrickColorValue",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"BrickColorValue\")"
+  },
+  {
+   "class": "RayValue",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"RayValue\")"
+  },
+  {
+   "class": "ServerScriptService",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"ServerScriptService\")"
+  },
+  {
+   "class": "EncodingService",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"EncodingService\")"
+  },
+  {
+   "class": "Players",
+   "area": "Players and characters",
+   "probe": "game:GetService(\"Players\")"
+  },
+  {
+   "class": "Player",
+   "area": "Players and characters",
+   "probe": "game:GetService(\"Players\"):GetPlayers()[1]"
+  },
+  {
+   "class": "Teams",
+   "area": "Players and characters",
+   "probe": "game:GetService(\"Teams\")"
+  },
+  {
+   "class": "Team",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Team\")"
+  },
+  {
+   "class": "StarterPlayer",
+   "area": "Players and characters",
+   "probe": "game:GetService(\"StarterPlayer\")"
+  },
+  {
+   "class": "StarterPack",
+   "area": "Players and characters",
+   "probe": "game:GetService(\"StarterPack\")"
+  },
+  {
+   "class": "Humanoid",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Humanoid\")"
+  },
+  {
+   "class": "HumanoidDescription",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"HumanoidDescription\")"
+  },
+  {
+   "class": "Animator",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Animator\")"
+  },
+  {
+   "class": "Animation",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Animation\")"
+  },
+  {
+   "class": "AnimationTrack",
+   "area": "Players and characters",
+   "probe": "(function() local a = Instance.new(\"Animation\") a.AnimationId = \"rbxassetid://1\" return Instance.new(\"Animator\"):LoadAnimation(a) end)()"
+  },
+  {
+   "class": "BackpackItem",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Tool\")"
+  },
+  {
+   "class": "Tool",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Tool\")"
+  },
+  {
+   "class": "Accoutrement",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Accessory\")"
+  },
+  {
+   "class": "Accessory",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Accessory\")"
+  },
+  {
+   "class": "JointInstance",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Motor6D\")"
+  },
+  {
+   "class": "Motor",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Motor6D\")"
+  },
+  {
+   "class": "Motor6D",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Motor6D\")"
+  },
+  {
+   "class": "Seat",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Seat\")"
+  },
+  {
+   "class": "VehicleSeat",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"VehicleSeat\")"
+  },
+  {
+   "class": "SpawnLocation",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"SpawnLocation\")"
+  },
+  {
+   "class": "AvatarEditorService",
+   "area": "Players and characters",
+   "probe": "game:GetService(\"AvatarEditorService\")"
+  },
+  {
+   "class": "ControllerManager",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"ControllerManager\")"
+  },
+  {
+   "class": "ControllerBase",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"GroundController\")"
+  },
+  {
+   "class": "GroundController",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"GroundController\")"
+  },
+  {
+   "class": "AirController",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"AirController\")"
+  },
+  {
+   "class": "ClimbController",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"ClimbController\")"
+  },
+  {
+   "class": "SwimController",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"SwimController\")"
+  },
+  {
+   "class": "ControllerSensor",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"ControllerPartSensor\")"
+  },
+  {
+   "class": "ControllerPartSensor",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"ControllerPartSensor\")"
+  },
+  {
+   "class": "PlayerScripts",
+   "area": "Players and characters",
+   "probe": "headless.create(\"PlayerScripts\")"
+  },
+  {
+   "class": "AnimationController",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"AnimationController\")"
+  },
+  {
+   "class": "KeyframeSequenceProvider",
+   "area": "Players and characters",
+   "probe": "game:GetService(\"KeyframeSequenceProvider\")"
+  },
+  {
+   "class": "KeyframeSequence",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"KeyframeSequence\")"
+  },
+  {
+   "class": "Keyframe",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Keyframe\")"
+  },
+  {
+   "class": "KeyframeMarker",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"KeyframeMarker\")"
+  },
+  {
+   "class": "PoseBase",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Pose\")"
+  },
+  {
+   "class": "Pose",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Pose\")"
+  },
+  {
+   "class": "NumberPose",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"NumberPose\")"
+  },
+  {
+   "class": "IKControl",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"IKControl\")"
+  },
+  {
+   "class": "Bone",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Bone\")"
+  },
+  {
+   "class": "FaceControls",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"FaceControls\")"
+  },
+  {
+   "class": "BodyColors",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"BodyColors\")"
+  },
+  {
+   "class": "Clothing",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Shirt\")"
+  },
+  {
+   "class": "Shirt",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Shirt\")"
+  },
+  {
+   "class": "Pants",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Pants\")"
+  },
+  {
+   "class": "ShirtGraphic",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"ShirtGraphic\")"
+  },
+  {
+   "class": "CharacterMesh",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"CharacterMesh\")"
+  },
+  {
+   "class": "WrapLayer",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"WrapLayer\")"
+  },
+  {
+   "class": "WrapTarget",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"WrapTarget\")"
+  },
+  {
+   "class": "SurfaceAppearance",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"SurfaceAppearance\")"
+  },
+  {
+   "class": "BodyPartDescription",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"BodyPartDescription\")"
+  },
+  {
+   "class": "AccessoryDescription",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"AccessoryDescription\")"
+  },
+  {
+   "class": "AnimationConstraint",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"AnimationConstraint\")"
+  },
+  {
+   "class": "ForceField",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"ForceField\")"
+  },
+  {
+   "class": "BuoyancySensor",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"BuoyancySensor\")"
+  },
+  {
+   "class": "Dialog",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Dialog\")"
+  },
+  {
+   "class": "DialogChoice",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"DialogChoice\")"
+  },
+  {
+   "class": "AvatarCreationService",
+   "area": "Players and characters",
+   "probe": "game:GetService(\"AvatarCreationService\")"
+  },
+  {
+   "class": "Workspace",
+   "area": "World and physics",
+   "probe": "workspace"
+  },
+  {
+   "class": "WorldRoot",
+   "area": "World and physics",
+   "probe": "workspace"
+  },
+  {
+   "class": "BasePart",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Part\")"
+  },
+  {
+   "class": "FormFactorPart",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Part\")"
+  },
+  {
+   "class": "Part",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Part\")"
+  },
+  {
+   "class": "MeshPart",
+   "area": "World and physics",
+   "probe": "Instance.new(\"MeshPart\")"
+  },
+  {
+   "class": "Attachment",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Attachment\")"
+  },
+  {
+   "class": "WeldConstraint",
+   "area": "World and physics",
+   "probe": "Instance.new(\"WeldConstraint\")"
+  },
+  {
+   "class": "Terrain",
+   "area": "World and physics",
+   "probe": "workspace:FindFirstChildOfClass(\"Terrain\") or headless.create(\"Terrain\")"
+  },
+  {
+   "class": "Camera",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Camera\")"
+  },
+  {
+   "class": "Explosion",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Explosion\")"
+  },
+  {
+   "class": "PhysicsService",
+   "area": "World and physics",
+   "probe": "game:GetService(\"PhysicsService\")"
+  },
+  {
+   "class": "Lighting",
+   "area": "World and physics",
+   "probe": "game:GetService(\"Lighting\")"
+  },
+  {
+   "class": "Constraint",
+   "area": "World and physics",
+   "probe": "Instance.new(\"HingeConstraint\")"
+  },
+  {
+   "class": "HingeConstraint",
+   "area": "World and physics",
+   "probe": "Instance.new(\"HingeConstraint\")"
+  },
+  {
+   "class": "SpringConstraint",
+   "area": "World and physics",
+   "probe": "Instance.new(\"SpringConstraint\")"
+  },
+  {
+   "class": "RopeConstraint",
+   "area": "World and physics",
+   "probe": "Instance.new(\"RopeConstraint\")"
+  },
+  {
+   "class": "RodConstraint",
+   "area": "World and physics",
+   "probe": "Instance.new(\"RodConstraint\")"
+  },
+  {
+   "class": "SlidingBallConstraint",
+   "area": "World and physics",
+   "probe": "Instance.new(\"PrismaticConstraint\")"
+  },
+  {
+   "class": "PrismaticConstraint",
+   "area": "World and physics",
+   "probe": "Instance.new(\"PrismaticConstraint\")"
+  },
+  {
+   "class": "CylindricalConstraint",
+   "area": "World and physics",
+   "probe": "Instance.new(\"CylindricalConstraint\")"
+  },
+  {
+   "class": "BallSocketConstraint",
+   "area": "World and physics",
+   "probe": "Instance.new(\"BallSocketConstraint\")"
+  },
+  {
+   "class": "AlignPosition",
+   "area": "World and physics",
+   "probe": "Instance.new(\"AlignPosition\")"
+  },
+  {
+   "class": "AlignOrientation",
+   "area": "World and physics",
+   "probe": "Instance.new(\"AlignOrientation\")"
+  },
+  {
+   "class": "LinearVelocity",
+   "area": "World and physics",
+   "probe": "Instance.new(\"LinearVelocity\")"
+  },
+  {
+   "class": "AngularVelocity",
+   "area": "World and physics",
+   "probe": "Instance.new(\"AngularVelocity\")"
+  },
+  {
+   "class": "VectorForce",
+   "area": "World and physics",
+   "probe": "Instance.new(\"VectorForce\")"
+  },
+  {
+   "class": "Torque",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Torque\")"
+  },
+  {
+   "class": "NoCollisionConstraint",
+   "area": "World and physics",
+   "probe": "Instance.new(\"NoCollisionConstraint\")"
+  },
+  {
+   "class": "Weld",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Weld\")"
+  },
+  {
+   "class": "ParticleEmitter",
+   "area": "World and physics",
+   "probe": "Instance.new(\"ParticleEmitter\")"
+  },
+  {
+   "class": "TrussPart",
+   "area": "World and physics",
+   "probe": "Instance.new(\"TrussPart\")"
+  },
+  {
+   "class": "PartOperation",
+   "area": "World and physics",
+   "probe": "Instance.new(\"UnionOperation\")"
+  },
+  {
+   "class": "TorsionSpringConstraint",
+   "area": "World and physics",
+   "probe": "Instance.new(\"TorsionSpringConstraint\")"
+  },
+  {
+   "class": "UniversalConstraint",
+   "area": "World and physics",
+   "probe": "Instance.new(\"UniversalConstraint\")"
+  },
+  {
+   "class": "LineForce",
+   "area": "World and physics",
+   "probe": "Instance.new(\"LineForce\")"
+  },
+  {
+   "class": "WorldModel",
+   "area": "World and physics",
+   "probe": "Instance.new(\"WorldModel\")"
+  },
+  {
+   "class": "DragDetector",
+   "area": "World and physics",
+   "probe": "Instance.new(\"DragDetector\")"
+  },
+  {
+   "class": "Highlight",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Highlight\")"
+  },
+  {
+   "class": "SelectionBox",
+   "area": "World and physics",
+   "probe": "Instance.new(\"SelectionBox\")"
+  },
+  {
+   "class": "HandleAdornment",
+   "area": "World and physics",
+   "probe": "Instance.new(\"BoxHandleAdornment\")"
+  },
+  {
+   "class": "BoxHandleAdornment",
+   "area": "World and physics",
+   "probe": "Instance.new(\"BoxHandleAdornment\")"
+  },
+  {
+   "class": "ConeHandleAdornment",
+   "area": "World and physics",
+   "probe": "Instance.new(\"ConeHandleAdornment\")"
+  },
+  {
+   "class": "PyramidHandleAdornment",
+   "area": "World and physics",
+   "probe": "Instance.new(\"PyramidHandleAdornment\")"
+  },
+  {
+   "class": "CylinderHandleAdornment",
+   "area": "World and physics",
+   "probe": "Instance.new(\"CylinderHandleAdornment\")"
+  },
+  {
+   "class": "LineHandleAdornment",
+   "area": "World and physics",
+   "probe": "Instance.new(\"LineHandleAdornment\")"
+  },
+  {
+   "class": "SphereHandleAdornment",
+   "area": "World and physics",
+   "probe": "Instance.new(\"SphereHandleAdornment\")"
+  },
+  {
+   "class": "ImageHandleAdornment",
+   "area": "World and physics",
+   "probe": "Instance.new(\"ImageHandleAdornment\")"
+  },
+  {
+   "class": "Handles",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Handles\")"
+  },
+  {
+   "class": "ArcHandles",
+   "area": "World and physics",
+   "probe": "Instance.new(\"ArcHandles\")"
+  },
+  {
+   "class": "Beam",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Beam\")"
+  },
+  {
+   "class": "Trail",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Trail\")"
+  },
+  {
+   "class": "Fire",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Fire\")"
+  },
+  {
+   "class": "Smoke",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Smoke\")"
+  },
+  {
+   "class": "Sparkles",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Sparkles\")"
+  },
+  {
+   "class": "Decal",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Decal\")"
+  },
+  {
+   "class": "Texture",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Texture\")"
+  },
+  {
+   "class": "DataModelMesh",
+   "area": "World and physics",
+   "probe": "Instance.new(\"SpecialMesh\")"
+  },
+  {
+   "class": "FileMesh",
+   "area": "World and physics",
+   "probe": "Instance.new(\"SpecialMesh\")"
+  },
+  {
+   "class": "SpecialMesh",
+   "area": "World and physics",
+   "probe": "Instance.new(\"SpecialMesh\")"
+  },
+  {
+   "class": "Light",
+   "area": "World and physics",
+   "probe": "Instance.new(\"PointLight\")"
+  },
+  {
+   "class": "PointLight",
+   "area": "World and physics",
+   "probe": "Instance.new(\"PointLight\")"
+  },
+  {
+   "class": "SpotLight",
+   "area": "World and physics",
+   "probe": "Instance.new(\"SpotLight\")"
+  },
+  {
+   "class": "SurfaceLight",
+   "area": "World and physics",
+   "probe": "Instance.new(\"SurfaceLight\")"
+  },
+  {
+   "class": "Atmosphere",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Atmosphere\")"
+  },
+  {
+   "class": "Sky",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Sky\")"
+  },
+  {
+   "class": "Clouds",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Clouds\")"
+  },
+  {
+   "class": "PostEffect",
+   "area": "World and physics",
+   "probe": "Instance.new(\"BloomEffect\")"
+  },
+  {
+   "class": "BloomEffect",
+   "area": "World and physics",
+   "probe": "Instance.new(\"BloomEffect\")"
+  },
+  {
+   "class": "BlurEffect",
+   "area": "World and physics",
+   "probe": "Instance.new(\"BlurEffect\")"
+  },
+  {
+   "class": "ColorCorrectionEffect",
+   "area": "World and physics",
+   "probe": "Instance.new(\"ColorCorrectionEffect\")"
+  },
+  {
+   "class": "DepthOfFieldEffect",
+   "area": "World and physics",
+   "probe": "Instance.new(\"DepthOfFieldEffect\")"
+  },
+  {
+   "class": "SunRaysEffect",
+   "area": "World and physics",
+   "probe": "Instance.new(\"SunRaysEffect\")"
+  },
+  {
+   "class": "MaterialService",
+   "area": "World and physics",
+   "probe": "game:GetService(\"MaterialService\")"
+  },
+  {
+   "class": "MaterialVariant",
+   "area": "World and physics",
+   "probe": "Instance.new(\"MaterialVariant\")"
+  },
+  {
+   "class": "PlayerViewService",
+   "area": "World and physics",
+   "probe": "game:GetService(\"PlayerViewService\")"
+  },
+  {
+   "class": "PathfindingService",
+   "area": "Navigation",
+   "probe": "game:GetService(\"PathfindingService\")"
+  },
+  {
+   "class": "Path",
+   "area": "Navigation",
+   "probe": "game:GetService(\"PathfindingService\"):CreatePath()"
+  },
+  {
+   "class": "PathfindingModifier",
+   "area": "Navigation",
+   "probe": "Instance.new(\"PathfindingModifier\")"
+  },
+  {
+   "class": "PathfindingLink",
+   "area": "Navigation",
+   "probe": "Instance.new(\"PathfindingLink\")"
+  },
+  {
+   "class": "BaseRemoteEvent",
+   "area": "Networking",
+   "probe": "Instance.new(\"RemoteEvent\")"
+  },
+  {
+   "class": "RemoteEvent",
+   "area": "Networking",
+   "probe": "Instance.new(\"RemoteEvent\")"
+  },
+  {
+   "class": "UnreliableRemoteEvent",
+   "area": "Networking",
+   "probe": "Instance.new(\"UnreliableRemoteEvent\")"
+  },
+  {
+   "class": "RemoteFunction",
+   "area": "Networking",
+   "probe": "Instance.new(\"RemoteFunction\")"
+  },
+  {
+   "class": "BindableEvent",
+   "area": "Networking",
+   "probe": "Instance.new(\"BindableEvent\")"
+  },
+  {
+   "class": "BindableFunction",
+   "area": "Networking",
+   "probe": "Instance.new(\"BindableFunction\")"
+  },
+  {
+   "class": "MessagingService",
+   "area": "Networking",
+   "probe": "game:GetService(\"MessagingService\")"
+  },
+  {
+   "class": "DataStoreService",
+   "area": "Data",
+   "probe": "game:GetService(\"DataStoreService\")"
+  },
+  {
+   "class": "GlobalDataStore",
+   "area": "Data",
+   "probe": "game:GetService(\"DataStoreService\"):GetDataStore(\"parity\")"
+  },
+  {
+   "class": "DataStore",
+   "area": "Data",
+   "probe": "game:GetService(\"DataStoreService\"):GetDataStore(\"parity\")"
+  },
+  {
+   "class": "OrderedDataStore",
+   "area": "Data",
+   "probe": "game:GetService(\"DataStoreService\"):GetOrderedDataStore(\"parity\")"
+  },
+  {
+   "class": "Pages",
+   "area": "Data",
+   "probe": "game:GetService(\"DataStoreService\"):GetOrderedDataStore(\"parity\"):GetSortedAsync(true, 1)"
+  },
+  {
+   "class": "DataStorePages",
+   "area": "Data",
+   "probe": "game:GetService(\"DataStoreService\"):GetOrderedDataStore(\"parity\"):GetSortedAsync(true, 1)"
+  },
+  {
+   "class": "DataStoreOptions",
+   "area": "Data",
+   "probe": "Instance.new(\"DataStoreOptions\")"
+  },
+  {
+   "class": "MemoryStoreService",
+   "area": "Data",
+   "probe": "game:GetService(\"MemoryStoreService\")"
+  },
+  {
+   "class": "HttpService",
+   "area": "Data",
+   "probe": "game:GetService(\"HttpService\")"
+  },
+  {
+   "class": "WebStreamClient",
+   "area": "Data",
+   "probe": "headless.create(\"WebStreamClient\")"
+  },
+  {
+   "class": "MemoryStoreSortedMap",
+   "area": "Data",
+   "probe": "game:GetService(\"MemoryStoreService\"):GetSortedMap(\"parity\")"
+  },
+  {
+   "class": "MemoryStoreQueue",
+   "area": "Data",
+   "probe": "game:GetService(\"MemoryStoreService\"):GetQueue(\"parity\")"
+  },
+  {
+   "class": "MemoryStoreHashMap",
+   "area": "Data",
+   "probe": "game:GetService(\"MemoryStoreService\"):GetHashMap(\"parity\")"
+  },
+  {
+   "class": "DataStoreSetOptions",
+   "area": "Data",
+   "probe": "Instance.new(\"DataStoreSetOptions\")"
+  },
+  {
+   "class": "DataStoreGetOptions",
+   "area": "Data",
+   "probe": "Instance.new(\"DataStoreGetOptions\")"
+  },
+  {
+   "class": "DataStoreIncrementOptions",
+   "area": "Data",
+   "probe": "Instance.new(\"DataStoreIncrementOptions\")"
+  },
+  {
+   "class": "DataStoreKeyInfo",
+   "area": "Data",
+   "probe": "(function() local s = game:GetService(\"DataStoreService\"):GetDataStore(\"parity\") s:SetAsync(\"parity\", 1) return select(2, s:GetAsync(\"parity\")) end)()"
+  },
+  {
+   "class": "DataStoreInfo",
+   "area": "Data",
+   "probe": "(function() local s = game:GetService(\"DataStoreService\") s:GetDataStore(\"parity\"):SetAsync(\"parity\", 1) return s:ListDataStoresAsync():GetCurrentPage()[1] end)()"
+  },
+  {
+   "class": "DataStoreListingPages",
+   "area": "Data",
+   "probe": "game:GetService(\"DataStoreService\"):ListDataStoresAsync()"
+  },
+  {
+   "class": "DataStoreKeyPages",
+   "area": "Data",
+   "probe": "game:GetService(\"DataStoreService\"):GetDataStore(\"parity\"):ListKeysAsync()"
+  },
+  {
+   "class": "DataStoreKey",
+   "area": "Data",
+   "probe": "(function() local s = game:GetService(\"DataStoreService\"):GetDataStore(\"parity\") s:SetAsync(\"parity\", 1) return s:ListKeysAsync():GetCurrentPage()[1] end)()"
+  },
+  {
+   "class": "DataStoreObjectVersionInfo",
+   "area": "Data",
+   "probe": "(function() local s = game:GetService(\"DataStoreService\"):GetDataStore(\"parity\") s:SetAsync(\"parity\", 1) return s:ListVersionsAsync(\"parity\"):GetCurrentPage()[1] end)()"
+  },
+  {
+   "class": "TweenService",
+   "area": "Tweens and sound",
+   "probe": "game:GetService(\"TweenService\")"
+  },
+  {
+   "class": "TweenBase",
+   "area": "Tweens and sound",
+   "probe": "game:GetService(\"TweenService\"):Create(Instance.new(\"Part\"), TweenInfo.new(1), {})"
+  },
+  {
+   "class": "Tween",
+   "area": "Tweens and sound",
+   "probe": "game:GetService(\"TweenService\"):Create(Instance.new(\"Part\"), TweenInfo.new(1), {})"
+  },
+  {
+   "class": "SoundService",
+   "area": "Tweens and sound",
+   "probe": "game:GetService(\"SoundService\")"
+  },
+  {
+   "class": "Sound",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"Sound\")"
+  },
+  {
+   "class": "AudioPlayer",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioPlayer\")"
+  },
+  {
+   "class": "AudioEmitter",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioEmitter\")"
+  },
+  {
+   "class": "AudioListener",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioListener\")"
+  },
+  {
+   "class": "AudioDeviceInput",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioDeviceInput\")"
+  },
+  {
+   "class": "AudioDeviceOutput",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioDeviceOutput\")"
+  },
+  {
+   "class": "Wire",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"Wire\")"
+  },
+  {
+   "class": "SoundGroup",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"SoundGroup\")"
+  },
+  {
+   "class": "SoundEffect",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"ReverbSoundEffect\")"
+  },
+  {
+   "class": "ChorusSoundEffect",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"ChorusSoundEffect\")"
+  },
+  {
+   "class": "CompressorSoundEffect",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"CompressorSoundEffect\")"
+  },
+  {
+   "class": "DistortionSoundEffect",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"DistortionSoundEffect\")"
+  },
+  {
+   "class": "EchoSoundEffect",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"EchoSoundEffect\")"
+  },
+  {
+   "class": "EqualizerSoundEffect",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"EqualizerSoundEffect\")"
+  },
+  {
+   "class": "FlangeSoundEffect",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"FlangeSoundEffect\")"
+  },
+  {
+   "class": "PitchShiftSoundEffect",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"PitchShiftSoundEffect\")"
+  },
+  {
+   "class": "ReverbSoundEffect",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"ReverbSoundEffect\")"
+  },
+  {
+   "class": "TremoloSoundEffect",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"TremoloSoundEffect\")"
+  },
+  {
+   "class": "AudioAnalyzer",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioAnalyzer\")"
+  },
+  {
+   "class": "AudioChorus",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioChorus\")"
+  },
+  {
+   "class": "AudioCompressor",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioCompressor\")"
+  },
+  {
+   "class": "AudioDistortion",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioDistortion\")"
+  },
+  {
+   "class": "AudioEcho",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioEcho\")"
+  },
+  {
+   "class": "AudioEqualizer",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioEqualizer\")"
+  },
+  {
+   "class": "AudioFader",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioFader\")"
+  },
+  {
+   "class": "AudioFilter",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioFilter\")"
+  },
+  {
+   "class": "AudioFlanger",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioFlanger\")"
+  },
+  {
+   "class": "AudioGate",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioGate\")"
+  },
+  {
+   "class": "AudioLimiter",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioLimiter\")"
+  },
+  {
+   "class": "AudioPitchShifter",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioPitchShifter\")"
+  },
+  {
+   "class": "AudioReverb",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioReverb\")"
+  },
+  {
+   "class": "AudioTremolo",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioTremolo\")"
+  },
+  {
+   "class": "AudioRecorder",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioRecorder\")"
+  },
+  {
+   "class": "AudioTextToSpeech",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioTextToSpeech\")"
+  },
+  {
+   "class": "AudioSpeechToText",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioSpeechToText\")"
+  },
+  {
+   "class": "AudioSearchParams",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioSearchParams\")"
+  },
+  {
+   "class": "UserInputService",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"UserInputService\")"
+  },
+  {
+   "class": "VirtualInput",
+   "area": "Input and UI",
+   "probe": "headless.create(\"VirtualInput\")"
+  },
+  {
+   "class": "ContextActionService",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"ContextActionService\")"
+  },
+  {
+   "class": "GuiService",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"GuiService\")"
+  },
+  {
+   "class": "ProximityPromptService",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"ProximityPromptService\")"
+  },
+  {
+   "class": "ProximityPrompt",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"ProximityPrompt\")"
+  },
+  {
+   "class": "ClickDetector",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"ClickDetector\")"
+  },
+  {
+   "class": "StarterGui",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"StarterGui\")"
+  },
+  {
+   "class": "BasePlayerGui",
+   "area": "Input and UI",
+   "probe": "headless.create(\"PlayerGui\")"
+  },
+  {
+   "class": "PlayerGui",
+   "area": "Input and UI",
+   "probe": "headless.create(\"PlayerGui\")"
+  },
+  {
+   "class": "LayerCollector",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"ScreenGui\")"
+  },
+  {
+   "class": "ScreenGui",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"ScreenGui\")"
+  },
+  {
+   "class": "GuiBase2d",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"Frame\")"
+  },
+  {
+   "class": "GuiObject",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"Frame\")"
+  },
+  {
+   "class": "Frame",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"Frame\")"
+  },
+  {
+   "class": "GuiButton",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"TextButton\")"
+  },
+  {
+   "class": "TextButton",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"TextButton\")"
+  },
+  {
+   "class": "TextLabel",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"TextLabel\")"
+  },
+  {
+   "class": "TextBox",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"TextBox\")"
+  },
+  {
+   "class": "ImageLabel",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"ImageLabel\")"
+  },
+  {
+   "class": "ImageButton",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"ImageButton\")"
+  },
+  {
+   "class": "TextService",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"TextService\")"
+  },
+  {
+   "class": "LocalizationService",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"LocalizationService\")"
+  },
+  {
+   "class": "StyleBase",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"StyleSheet\")"
+  },
+  {
+   "class": "StyleRule",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"StyleRule\")"
+  },
+  {
+   "class": "StyleSheet",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"StyleSheet\")"
+  },
+  {
+   "class": "StyleLink",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"StyleLink\")"
+  },
+  {
+   "class": "StyleDerive",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"StyleDerive\")"
+  },
+  {
+   "class": "ScrollingFrame",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"ScrollingFrame\")"
+  },
+  {
+   "class": "UIGridStyleLayout",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UIListLayout\")"
+  },
+  {
+   "class": "UIListLayout",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UIListLayout\")"
+  },
+  {
+   "class": "UIGridLayout",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UIGridLayout\")"
+  },
+  {
+   "class": "UIPageLayout",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UIPageLayout\")"
+  },
+  {
+   "class": "BillboardGui",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"BillboardGui\")"
+  },
+  {
+   "class": "SurfaceGuiBase",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"SurfaceGui\")"
+  },
+  {
+   "class": "SurfaceGui",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"SurfaceGui\")"
+  },
+  {
+   "class": "InputContext",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"InputContext\")"
+  },
+  {
+   "class": "InputAction",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"InputAction\")"
+  },
+  {
+   "class": "InputBinding",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"InputBinding\")"
+  },
+  {
+   "class": "HapticService",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"HapticService\")"
+  },
+  {
+   "class": "UserGameSettings",
+   "area": "Input and UI",
+   "probe": "UserSettings():GetService(\"UserGameSettings\")"
+  },
+  {
+   "class": "LocalizationTable",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"LocalizationTable\")"
+  },
+  {
+   "class": "TextFilterResult",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"TextService\"):FilterStringAsync(\"parity\", game:GetService(\"Players\"):GetPlayers()[1].UserId)"
+  },
+  {
+   "class": "ViewportFrame",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"ViewportFrame\")"
+  },
+  {
+   "class": "CanvasGroup",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"CanvasGroup\")"
+  },
+  {
+   "class": "VideoFrame",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"VideoFrame\")"
+  },
+  {
+   "class": "UICorner",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UICorner\")"
+  },
+  {
+   "class": "UIGradient",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UIGradient\")"
+  },
+  {
+   "class": "UIStroke",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UIStroke\")"
+  },
+  {
+   "class": "UIPadding",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UIPadding\")"
+  },
+  {
+   "class": "UIScale",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UIScale\")"
+  },
+  {
+   "class": "UIAspectRatioConstraint",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UIAspectRatioConstraint\")"
+  },
+  {
+   "class": "UISizeConstraint",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UISizeConstraint\")"
+  },
+  {
+   "class": "UITextSizeConstraint",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UITextSizeConstraint\")"
+  },
+  {
+   "class": "UIFlexItem",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UIFlexItem\")"
+  },
+  {
+   "class": "UITableLayout",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UITableLayout\")"
+  },
+  {
+   "class": "UIDragDetector",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UIDragDetector\")"
+  },
+  {
+   "class": "Path2D",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"Path2D\")"
+  },
+  {
+   "class": "StyleQuery",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"StyleQuery\")"
+  },
+  {
+   "class": "VRService",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"VRService\")"
+  },
+  {
+   "class": "BubbleChatConfiguration",
+   "area": "Input and UI",
+   "probe": "headless.create(\"BubbleChatConfiguration\")"
+  },
+  {
+   "class": "ChatWindowConfiguration",
+   "area": "Input and UI",
+   "probe": "headless.create(\"ChatWindowConfiguration\")"
+  },
+  {
+   "class": "ChatInputBarConfiguration",
+   "area": "Input and UI",
+   "probe": "headless.create(\"ChatInputBarConfiguration\")"
+  },
+  {
+   "class": "ChannelTabsConfiguration",
+   "area": "Input and UI",
+   "probe": "headless.create(\"ChannelTabsConfiguration\")"
+  },
+  {
+   "class": "TextChatCommand",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"TextChatCommand\")"
+  },
+  {
+   "class": "TextChatMessage",
+   "area": "Input and UI",
+   "probe": "headless.create(\"TextChatMessage\")"
+  },
+  {
+   "class": "TextChatMessageProperties",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"TextChatMessageProperties\")"
+  },
+  {
+   "class": "BubbleChatMessageProperties",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"BubbleChatMessageProperties\")"
+  },
+  {
+   "class": "MarketplaceService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"MarketplaceService\")"
+  },
+  {
+   "class": "TeleportService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"TeleportService\")"
+  },
+  {
+   "class": "BadgeService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"BadgeService\")"
+  },
+  {
+   "class": "PolicyService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"PolicyService\")"
+  },
+  {
+   "class": "GroupService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"GroupService\")"
+  },
+  {
+   "class": "SocialService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"SocialService\")"
+  },
+  {
+   "class": "AnalyticsService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"AnalyticsService\")"
+  },
+  {
+   "class": "InsertService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"InsertService\")"
+  },
+  {
+   "class": "AssetService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"AssetService\")"
+  },
+  {
+   "class": "EditableImage",
+   "area": "Platform services",
+   "probe": "game:GetService(\"AssetService\"):CreateEditableImage({ Size = Vector2.new(4, 4) })"
+  },
+  {
+   "class": "EditableMesh",
+   "area": "Platform services",
+   "probe": "game:GetService(\"AssetService\"):CreateEditableMesh()"
+  },
+  {
+   "class": "TextChatService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"TextChatService\")"
+  },
+  {
+   "class": "Chat",
+   "area": "Platform services",
+   "probe": "game:GetService(\"Chat\")"
+  },
+  {
+   "class": "TextChannel",
+   "area": "Platform services",
+   "probe": "Instance.new(\"TextChannel\")"
+  },
+  {
+   "class": "TextSource",
+   "area": "Platform services",
+   "probe": "headless.create(\"TextSource\")"
+  },
+  {
+   "class": "ExperienceNotificationService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"ExperienceNotificationService\")"
+  },
+  {
+   "class": "VoiceChatService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"VoiceChatService\")"
+  },
+  {
+   "class": "AdService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"AdService\")"
+  },
+  {
+   "class": "UserService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"UserService\")"
+  },
+  {
+   "class": "TeleportOptions",
+   "area": "Platform services",
+   "probe": "Instance.new(\"TeleportOptions\")"
+  },
+  {
+   "class": "ExperienceInviteOptions",
+   "area": "Platform services",
+   "probe": "Instance.new(\"ExperienceInviteOptions\")"
+  },
+  {
+   "class": "Translator",
+   "area": "Platform services",
+   "probe": "game:GetService(\"LocalizationService\"):GetTranslatorForLocaleAsync(\"en-us\")"
+  },
+  {
+   "class": "CaptureService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"CaptureService\")"
+  },
+  {
+   "class": "CommerceService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"CommerceService\")"
+  },
+  {
+   "class": "GeometryService",
+   "area": "World and physics",
+   "probe": "game:GetService(\"GeometryService\")"
+  },
+  {
+   "class": "GenerationService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"GenerationService\")"
+  },
+  {
+   "class": "TextGenerator",
+   "area": "Platform services",
+   "probe": "Instance.new(\"TextGenerator\")"
+  },
+  {
+   "class": "BodyVelocity",
+   "area": "World and physics",
+   "probe": "Instance.new(\"BodyVelocity\")"
+  },
+  {
+   "class": "BodyPosition",
+   "area": "World and physics",
+   "probe": "Instance.new(\"BodyPosition\")"
+  },
+  {
+   "class": "BodyGyro",
+   "area": "World and physics",
+   "probe": "Instance.new(\"BodyGyro\")"
+  },
+  {
+   "class": "BodyForce",
+   "area": "World and physics",
+   "probe": "Instance.new(\"BodyForce\")"
+  },
+  {
+   "class": "BodyThrust",
+   "area": "World and physics",
+   "probe": "Instance.new(\"BodyThrust\")"
+  },
+  {
+   "class": "BodyAngularVelocity",
+   "area": "World and physics",
+   "probe": "Instance.new(\"BodyAngularVelocity\")"
+  },
+  {
+   "class": "RocketPropulsion",
+   "area": "World and physics",
+   "probe": "Instance.new(\"RocketPropulsion\")"
+  },
+  {
+   "class": "Glue",
+   "area": "World and physics",
+   "probe": "Instance.new(\"Glue\")"
+  },
+  {
+   "class": "VelocityMotor",
+   "area": "World and physics",
+   "probe": "Instance.new(\"VelocityMotor\")"
+  },
+  {
+   "class": "AtmosphereSensor",
+   "area": "World and physics",
+   "probe": "Instance.new(\"AtmosphereSensor\")"
+  },
+  {
+   "class": "FluidForceSensor",
+   "area": "World and physics",
+   "probe": "Instance.new(\"FluidForceSensor\")"
+  },
+  {
+   "class": "TerrainDetail",
+   "area": "World and physics",
+   "probe": "Instance.new(\"TerrainDetail\")"
+  },
+  {
+   "class": "SkateboardPlatform",
+   "area": "World and physics",
+   "probe": "Instance.new(\"SkateboardPlatform\")"
+  },
+  {
+   "class": "SensorBase",
+   "area": "World and physics",
+   "probe": "Instance.new(\"ControllerPartSensor\")"
+  },
+  {
+   "class": "TerrainRegion",
+   "area": "World and physics",
+   "probe": "workspace.Terrain:CopyRegion(Region3int16.new(Vector3int16.new(0, 0, 0), Vector3int16.new(1, 1, 1)))"
+  },
+  {
+   "class": "TriangleMeshPart",
+   "area": "World and physics",
+   "probe": "Instance.new(\"MeshPart\")"
+  },
+  {
+   "class": "DynamicRotate",
+   "area": "World and physics",
+   "probe": "Instance.new(\"RotateP\")"
+  },
+  {
+   "class": "IntConstrainedValue",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"IntConstrainedValue\")"
+  },
+  {
+   "class": "DoubleConstrainedValue",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"DoubleConstrainedValue\")"
+  },
+  {
+   "class": "BinaryStringValue",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"BinaryStringValue\")"
+  },
+  {
+   "class": "ProceduralModel",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"ProceduralModel\")"
+  },
+  {
+   "class": "GeneratedFolder",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"GeneratedFolder\")"
+  },
+  {
+   "class": "CustomEvent",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"CustomEvent\")"
+  },
+  {
+   "class": "CustomEventReceiver",
+   "area": "Scripts and instances",
+   "probe": "Instance.new(\"CustomEventReceiver\")"
+  },
+  {
+   "class": "ReflectionService",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"ReflectionService\")"
+  },
+  {
+   "class": "SerializationService",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"SerializationService\")"
+  },
+  {
+   "class": "UserSettings",
+   "area": "Scripts and instances",
+   "probe": "UserSettings()"
+  },
+  {
+   "class": "AvatarAccessoryRules",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"AvatarAccessoryRules\")"
+  },
+  {
+   "class": "AvatarAnimationRules",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"AvatarAnimationRules\")"
+  },
+  {
+   "class": "AvatarBodyRules",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"AvatarBodyRules\")"
+  },
+  {
+   "class": "AvatarClothingRules",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"AvatarClothingRules\")"
+  },
+  {
+   "class": "AvatarCollisionRules",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"AvatarCollisionRules\")"
+  },
+  {
+   "class": "MakeupDescription",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"MakeupDescription\")"
+  },
+  {
+   "class": "HumanoidRigDescription",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"HumanoidRigDescription\")"
+  },
+  {
+   "class": "DigitsRigDescription",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"DigitsRigDescription\")"
+  },
+  {
+   "class": "AnimationPlayer",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"AnimationPlayer\")"
+  },
+  {
+   "class": "AnimationNodeDefinition",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"AnimationNodeDefinition\")"
+  },
+  {
+   "class": "AnimationValueNodeDefinition",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"AnimationValueNodeDefinition\")"
+  },
+  {
+   "class": "WrapDeformer",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"WrapDeformer\")"
+  },
+  {
+   "class": "WrapTextureTransfer",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"WrapTextureTransfer\")"
+  },
+  {
+   "class": "Skin",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Skin\")"
+  },
+  {
+   "class": "HopperBin",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"HopperBin\")"
+  },
+  {
+   "class": "Flag",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"Flag\")"
+  },
+  {
+   "class": "FlagStand",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"FlagStand\")"
+  },
+  {
+   "class": "AnimationClipProvider",
+   "area": "Players and characters",
+   "probe": "game:GetService(\"AnimationClipProvider\")"
+  },
+  {
+   "class": "GamePassService",
+   "area": "Players and characters",
+   "probe": "game:GetService(\"GamePassService\")"
+  },
+  {
+   "class": "BaseWrap",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"WrapTarget\")"
+  },
+  {
+   "class": "AnimationClip",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"KeyframeSequence\")"
+  },
+  {
+   "class": "FloatCurve",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"FloatCurve\")"
+  },
+  {
+   "class": "RotationCurve",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"RotationCurve\")"
+  },
+  {
+   "class": "Vector3Curve",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"Vector3Curve\")"
+  },
+  {
+   "class": "EulerRotationCurve",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"EulerRotationCurve\")"
+  },
+  {
+   "class": "MarkerCurve",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"MarkerCurve\")"
+  },
+  {
+   "class": "ValueCurve",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"ValueCurve\")"
+  },
+  {
+   "class": "CompositeValueCurve",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"CompositeValueCurve\")"
+  },
+  {
+   "class": "AudioChannelMixer",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioChannelMixer\")"
+  },
+  {
+   "class": "AudioChannelSplitter",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioChannelSplitter\")"
+  },
+  {
+   "class": "AudioStreamReader",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioStreamReader\")"
+  },
+  {
+   "class": "AudioStreamWriter",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioStreamWriter\")"
+  },
+  {
+   "class": "VideoPlayer",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"VideoPlayer\")"
+  },
+  {
+   "class": "VideoDisplay",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"VideoDisplay\")"
+  },
+  {
+   "class": "VideoService",
+   "area": "Tweens and sound",
+   "probe": "game:GetService(\"VideoService\")"
+  },
+  {
+   "class": "HapticEffect",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"HapticEffect\")"
+  },
+  {
+   "class": "InputActionLabel",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"InputActionLabel\")"
+  },
+  {
+   "class": "SkateboardController",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"SkateboardController\")"
+  },
+  {
+   "class": "UIBlur",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UIBlur\")"
+  },
+  {
+   "class": "UIShadow",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"UIShadow\")"
+  },
+  {
+   "class": "ParticleEmitter2D",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"ParticleEmitter2D\")"
+  },
+  {
+   "class": "GetTextBoundsParams",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"GetTextBoundsParams\")"
+  },
+  {
+   "class": "SelectionSphere",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"SelectionSphere\")"
+  },
+  {
+   "class": "SurfaceSelection",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"SurfaceSelection\")"
+  },
+  {
+   "class": "SelectionPartLasso",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"SelectionPartLasso\")"
+  },
+  {
+   "class": "SelectionPointLasso",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"SelectionPointLasso\")"
+  },
+  {
+   "class": "FloorWire",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"FloorWire\")"
+  },
+  {
+   "class": "WireframeHandleAdornment",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"WireframeHandleAdornment\")"
+  },
+  {
+   "class": "ColorGradingEffect",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"ColorGradingEffect\")"
+  },
+  {
+   "class": "Message",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"Message\")"
+  },
+  {
+   "class": "AdGui",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"AdGui\")"
+  },
+  {
+   "class": "GamepadService",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"GamepadService\")"
+  },
+  {
+   "class": "GuiBase3d",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"SelectionBox\")"
+  },
+  {
+   "class": "PVAdornment",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"SelectionBox\")"
+  },
+  {
+   "class": "PartAdornment",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"Handles\")"
+  },
+  {
+   "class": "InstanceAdornment",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"SelectionBox\")"
+  },
+  {
+   "class": "SelectionLasso",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"SelectionPartLasso\")"
+  },
+  {
+   "class": "FaceInstance",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"Decal\")"
+  },
+  {
+   "class": "Feature",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"Hole\")"
+  },
+  {
+   "class": "TextChannelWindow",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"TextChannelWindow\")"
+  },
+  {
+   "class": "ChatWindowMessageProperties",
+   "area": "Input and UI",
+   "probe": "headless.create(\"ChatWindowConfiguration\"):DeriveNewMessageProperties()"
+  },
+  {
+   "class": "MatchmakingService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"MatchmakingService\")"
+  },
+  {
+   "class": "RecommendationService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"RecommendationService\")"
+  },
+  {
+   "class": "ModerationService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"ModerationService\")"
+  },
+  {
+   "class": "IntegrityService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"IntegrityService\")"
+  },
+  {
+   "class": "MLService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"MLService\")"
+  },
+  {
+   "class": "RemoteCommandService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"RemoteCommandService\")"
+  },
+  {
+   "class": "AdPortal",
+   "area": "Platform services",
+   "probe": "Instance.new(\"AdPortal\")"
+  },
+  {
+   "class": "Mouse",
+   "area": "Input and UI",
+   "probe": "headless.clientGame(game:GetService(\"Players\"):GetPlayers()[1]).Players.LocalPlayer:GetMouse()"
+  },
+  {
+   "class": "Controller",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"HumanoidController\")"
+  },
+  {
+   "class": "ControlState",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"ControlState\")"
+  },
+  {
+   "class": "Dragger",
+   "area": "Input and UI",
+   "probe": "Instance.new(\"Dragger\")"
+  },
+  {
+   "class": "StarterGear",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"StarterGear\")"
+  },
+  {
+   "class": "PlayerRole",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"PlayerRole\")"
+  },
+  {
+   "class": "AvatarEffectDescription",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"AvatarEffectDescription\")"
+  },
+  {
+   "class": "StateMachineTransitionDefinition",
+   "area": "Players and characters",
+   "probe": "Instance.new(\"StateMachineTransitionDefinition\")"
+  },
+  {
+   "class": "PhysicsActivitySensor",
+   "area": "World and physics",
+   "probe": "Instance.new(\"PhysicsActivitySensor\")"
+  },
+  {
+   "class": "JointsService",
+   "area": "World and physics",
+   "probe": "game:GetService(\"JointsService\")"
+  },
+  {
+   "class": "AudioWindSynthesizer",
+   "area": "Tweens and sound",
+   "probe": "Instance.new(\"AudioWindSynthesizer\")"
+  },
+  {
+   "class": "AdPlacement",
+   "area": "Platform services",
+   "probe": "Instance.new(\"AdPlacement\")"
+  },
+  {
+   "class": "FeatureMatchingTable",
+   "area": "Platform services",
+   "probe": "Instance.new(\"FeatureMatchingTable\")"
+  },
+  {
+   "class": "CoreGuiConfiguration",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"CoreGuiConfiguration\")"
+  },
+  {
+   "class": "CapturesViewConfiguration",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"CoreGuiConfiguration\").CapturesViewConfiguration"
+  },
+  {
+   "class": "PlayerListConfiguration",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"CoreGuiConfiguration\").PlayerListConfiguration"
+  },
+  {
+   "class": "SelfViewConfiguration",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"CoreGuiConfiguration\").SelfViewConfiguration"
+  },
+  {
+   "class": "BaseCoreGuiConfiguration",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"CoreGuiConfiguration\").SelfViewConfiguration"
+  },
+  {
+   "class": "ScreenshotHud",
+   "area": "Input and UI",
+   "probe": "game:GetService(\"GuiService\"):FindFirstChildOfClass(\"ScreenshotHud\")"
+  },
+  {
+   "class": "AuthService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"AuthService\")"
+  },
+  {
+   "class": "FeatureMatchingService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"FeatureMatchingService\")"
+  },
+  {
+   "class": "NotificationService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"NotificationService\")"
+  },
+  {
+   "class": "PointsService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"PointsService\")"
+  },
+  {
+   "class": "AssetDeliveryProxy",
+   "area": "Platform services",
+   "probe": "game:GetService(\"AssetDeliveryProxy\")"
+  },
+  {
+   "class": "HttpRbxApiService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"HttpRbxApiService\")"
+  },
+  {
+   "class": "VoiceChatInternal",
+   "area": "Platform services",
+   "probe": "game:GetService(\"VoiceChatInternal\")",
+   "raises": {
+    "VoiceChatState": "VoiceChatInternal API security check failed"
+   }
+  },
+  {
+   "class": "QueueService",
+   "area": "Data",
+   "probe": "game:GetService(\"QueueService\")"
+  },
+  {
+   "class": "ScriptService",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"ScriptService\")"
+  },
+  {
+   "class": "UniqueIdLookupService",
+   "area": "Scripts and instances",
+   "probe": "game:GetService(\"UniqueIdLookupService\")"
+  },
+  {
+   "class": "TestService",
+   "area": "Studio and testing",
+   "probe": "game:GetService(\"TestService\")"
+  },
+  {
+   "class": "StudioTestService",
+   "area": "Studio and testing",
+   "probe": "game:GetService(\"StudioTestService\")"
+  },
+  {
+   "class": "SceneAnalysisService",
+   "area": "Studio and testing",
+   "probe": "game:GetService(\"SceneAnalysisService\")"
+  },
+  {
+   "class": "MicroProfilerService",
+   "area": "Studio and testing",
+   "probe": "game:GetService(\"MicroProfilerService\")"
+  },
+  {
+   "class": "Selection",
+   "area": "Studio and testing",
+   "probe": "game:GetService(\"Selection\")"
+  },
+  {
+   "class": "IncrementalPatchBuilder",
+   "area": "Studio and testing",
+   "probe": "game:GetService(\"IncrementalPatchBuilder\")"
+  },
+  {
+   "class": "FunctionalTest",
+   "area": "Studio and testing",
+   "probe": "Instance.new(\"FunctionalTest\")"
+  },
+  {
+   "class": "RenderingTest",
+   "area": "Studio and testing",
+   "probe": "Instance.new(\"RenderingTest\")"
+  },
+  {
+   "class": "ReflectionMetadataClass",
+   "area": "Studio and testing",
+   "probe": "Instance.new(\"ReflectionMetadataClass\")"
+  },
+  {
+   "class": "ReflectionMetadataItem",
+   "area": "Studio and testing",
+   "probe": "Instance.new(\"ReflectionMetadataClass\")"
+  },
+  {
+   "class": "AssetPatchSettings",
+   "area": "Studio and testing",
+   "refused": "Instance.new(\"AssetPatchSettings\")",
+   "error": "Unable to create an Instance of type \"AssetPatchSettings\""
+  },
+  {
+   "class": "Capture",
+   "area": "Platform services",
+   "probe": "(function() local got headless.clientGame(game:GetService(\"Players\"):GetPlayers()[1]):GetService(\"CaptureService\"):TakeScreenshotCaptureAsync(function(_, capture) got = capture end, { UICaptureMode = Enum.UICaptureMode.All }) task.wait(0.2) return got end)()"
+  },
+  {
+   "class": "GlobalSettings",
+   "area": "Studio and testing",
+   "refused": "settings()",
+   "error": "The current thread cannot call 'settings' (lacking capability Plugin)"
+  },
+  {
+   "class": "InputObject",
+   "area": "Input and UI",
+   "probe": "(function() local p, got = game:GetService(\"Players\"):GetPlayers()[1], nil headless.clientGame(game:GetService(\"Players\"):GetPlayers()[1]):GetService(\"UserInputService\").InputBegan:Connect(function(io) got = io end) headless.key(p, Enum.KeyCode.F10, true) task.wait() headless.key(p, Enum.KeyCode.F10, false) return got end)()"
+  },
+  {
+   "class": "MLSession",
+   "area": "Platform services",
+   "refused": "game:GetService(\"MLService\"):CreateSessionAsync(\"rbxassetid://1\")",
+   "error": "MLService is not enabled"
+  },
+  {
+   "class": "MemoryStoreDistributedCounter",
+   "area": "Data",
+   "refused": "game:GetService(\"MemoryStoreService\"):GetDistributedCounter(\"c\")",
+   "error": "MemoryStoreDistributedCounter is not enabled."
+  },
+  {
+   "class": "NetworkMarker",
+   "area": "Networking",
+   "refused": "Instance.new(\"NetworkMarker\")",
+   "error": "Unable to create an Instance of type \"NetworkMarker\""
+  },
+  {
+   "class": "NetworkReplicator",
+   "area": "Networking",
+   "probe": "game:GetService(\"NetworkServer\"):FindFirstChildOfClass(\"ServerReplicator\")"
+  },
+  {
+   "class": "NetworkSettings",
+   "area": "Networking",
+   "refused": "settings()",
+   "error": "The current thread cannot call 'settings' (lacking capability Plugin)"
+  },
+  {
+   "class": "PackageLink",
+   "area": "Studio and testing",
+   "probe": "game:GetService(\"ServerStorage\"):FindFirstChildOfClass(\"PackageLink\")",
+   "raises": {
+    "SerializedDefaultAttributes": "Unable to get property SerializedDefaultAttributes, type BinaryString"
+   }
+  },
+  {
+   "class": "PatchMapping",
+   "area": "Studio and testing",
+   "refused": "Instance.new(\"PatchMapping\")",
+   "error": "Unable to create an Instance of type \"PatchMapping\""
+  },
+  {
+   "class": "QueueMessage",
+   "area": "Data",
+   "refused": "game:GetService(\"QueueService\"):GetStandardQueue(\"q\")",
+   "error": "QueueService is not enabled."
+  },
+  {
+   "class": "StandardQueue",
+   "area": "Data",
+   "refused": "game:GetService(\"QueueService\"):GetStandardQueue(\"q\")",
+   "error": "QueueService is not enabled."
+  },
+  {
+   "class": "Studio",
+   "area": "Studio and testing",
+   "refused": "settings()",
+   "error": "The current thread cannot call 'settings' (lacking capability Plugin)"
+  },
+  {
+   "class": "SyncScriptBuilder",
+   "area": "Studio and testing",
+   "refused": "Instance.new(\"SyncScriptBuilder\")",
+   "error": "Unable to create an Instance of type \"SyncScriptBuilder\""
+  },
+  {
+   "class": "TaskScheduler",
+   "area": "Studio and testing",
+   "refused": "settings()",
+   "error": "The current thread cannot call 'settings' (lacking capability Plugin)"
+  },
+  {
+   "class": "TeleportAsyncResult",
+   "area": "Platform services",
+   "probe": "(function() local options = Instance.new(\"TeleportOptions\") options.ShouldReserveServer = true return game:GetService(\"TeleportService\"):TeleportAsync(77, { headless.join(4077) }, options) end)()"
+  },
+  {
+   "class": "TerrainIterateOperation",
+   "area": "World and physics",
+   "refused": "workspace.Terrain:IterateVoxelsAsync_beta(Region3.new(Vector3.zero, Vector3.one * 16), 4, {})",
+   "error": "Beta is not enabled"
+  },
+  {
+   "class": "TerrainModifyOperation",
+   "area": "World and physics",
+   "refused": "workspace.Terrain:ModifyVoxelsAsync_beta(Region3.new(Vector3.zero, Vector3.one * 16), 4, {})",
+   "error": "Beta is not enabled"
+  },
+  {
+   "class": "TerrainReadOperation",
+   "area": "World and physics",
+   "refused": "workspace.Terrain:ReadVoxelsAsync_beta(Region3.new(Vector3.zero, Vector3.one * 16), 4, {})",
+   "error": "Beta is not enabled"
+  },
+  {
+   "class": "TerrainWriteOperation",
+   "area": "World and physics",
+   "refused": "workspace.Terrain:WriteVoxelsAsync_beta(Region3.new(Vector3.zero, Vector3.one * 16), 4, {})",
+   "error": "Beta is not enabled"
+  },
+  {
+   "class": "TestCase",
+   "area": "Studio and testing",
+   "probe": "(function() local ts = game:GetService(\"TestService\") ts:ResetTestRegistry() local held ts:RegisterTest(\"probe\", function(t, x) held = x t:Check(1, 2) end) local run = ts:RunTestsAsync() return ts:ListTests()[1] end)()"
+  },
+  {
+   "class": "TestExecutionContext",
+   "area": "Studio and testing",
+   "probe": "(function() local ts = game:GetService(\"TestService\") ts:ResetTestRegistry() local held ts:RegisterTest(\"probe\", function(t, x) held = x t:Check(1, 2) end) local run = ts:RunTestsAsync() return held end)()"
+  },
+  {
+   "class": "TestFailure",
+   "area": "Studio and testing",
+   "probe": "(function() local ts = game:GetService(\"TestService\") ts:ResetTestRegistry() local held ts:RegisterTest(\"probe\", function(t, x) held = x t:Check(1, 2) end) local run = ts:RunTestsAsync() return run:GetTests()[1]:GetFailures()[1] end)()"
+  },
+  {
+   "class": "TestResult",
+   "area": "Studio and testing",
+   "probe": "(function() local ts = game:GetService(\"TestService\") ts:ResetTestRegistry() local held ts:RegisterTest(\"probe\", function(t, x) held = x t:Check(1, 2) end) local run = ts:RunTestsAsync() return run:GetTests()[1] end)()"
+  },
+  {
+   "class": "TestRunResult",
+   "area": "Studio and testing",
+   "probe": "(function() local ts = game:GetService(\"TestService\") ts:ResetTestRegistry() local held ts:RegisterTest(\"probe\", function(t, x) held = x t:Check(1, 2) end) local run = ts:RunTestsAsync() return run end)()"
+  },
+  {
+   "class": "TestSuite",
+   "area": "Studio and testing",
+   "probe": "game:GetService(\"TestService\"):RegisterSuite(\"Probe\")"
+  },
+  {
+   "class": "TextFilterTranslatedResult",
+   "area": "Platform services",
+   "probe": "game:GetService(\"TextService\"):FilterAndTranslateStringAsync(\"parity\", game:GetService(\"Players\"):GetPlayers()[1].UserId, { \"es-es\" })"
+  },
+  {
+   "class": "VideoCapture",
+   "area": "Platform services",
+   "probe": "(function() local got local s = headless.clientGame(game:GetService(\"Players\"):GetPlayers()[1]):GetService(\"CaptureService\") s:StartVideoCaptureAsync(function(_, capture) got = capture end) task.wait(1) s:StopVideoCapture() task.wait(0.2) return got end)()"
+  },
+  {
+   "class": "VideoSampler",
+   "area": "Platform services",
+   "probe": "(function() headless.videos = { [\"rbxassetid://1\"] = { length = 1 } } return headless.clientGame(game:GetService(\"Players\"):GetPlayers()[1]):GetService(\"VideoService\"):CreateVideoSamplerAsync(Content.fromUri(\"rbxassetid://1\")) end)()"
+  },
+  {
+   "class": "OpenCloudService",
+   "area": "Platform services",
+   "probe": "game:GetService(\"OpenCloudService\")"
+  },
+  {
+   "class": "OpenCloudApiV1",
+   "area": "Platform services",
+   "refused": "Instance.new(\"OpenCloudApiV1\")",
+   "error": "Unable to create an Instance of type \"OpenCloudApiV1\""
+  }
+ ]
+}

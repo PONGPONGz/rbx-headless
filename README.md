@@ -4,7 +4,7 @@
 
 **Run Roblox Luau tests from your terminal without opening Studio.** Test a purchase from 100 simulated clients, force a save to fail, or let a coding agent inspect a running session. Each test gets a fresh process, Luau VM, and in-memory DataStore.
 
-[Quick start](#quick-start) · [CLI and Luau API](docs/guide.md) · [MCP setup](docs/mcp.md) · [Benchmarks](benchmarks/README.md) · [Contributing](CONTRIBUTING.md)
+[Quick start](#quick-start) · [CLI and Luau API](docs/guide.md) · [Parity with Roblox](docs/parity.md) · [What still differs](docs/differences.md) · [MCP setup](docs/mcp.md) · [Benchmarks](benchmarks/README.md) · [Contributing](CONTRIBUTING.md)
 
 ## Quick start
 
@@ -120,12 +120,11 @@ See [native recording setup](docs/native.md) for permissions and prerequisites.
 
 ## Record a replay or video
 
-Capture starts **off**. Record the scene for later or render a windowless MP4 while the test runs. Add `--capture-player 1` to draw one client's view with decals, billboard sprites and [ScreenGui overlays](docs/capture.md#screen-ui). Use `--capture image` for a single PNG. Video requires FFmpeg with libx264.
+Capture starts **off**. Record the scene for later or render a windowless MP4 while the test runs. The renderer draws simplified 3D server geometry. Video requires FFmpeg with libx264.
 
 ```sh
 rbx-headless --empty --capture replay examples/conveyor.test.luau
 rbx-headless --empty --capture render examples/conveyor.test.luau
-rbx-headless --empty --capture image --capture-player 1 examples/ui.test.luau
 ```
 
 [Export a replay, change the camera and see the limits](docs/capture.md).
@@ -138,7 +137,7 @@ If you copied an older skill, replace its entire folder with the version from th
 
 For persistent sessions, [set_capture](docs/mcp.md#record-a-session) can switch between off, replay and render.
 
-Run `rbx-headless mcp --empty` through an MCP client, or replace `--empty` with `--project /absolute/path/to/default.project.json`. The local stdio server exposes 16 tools. An agent can join players, run Luau as one client, simulate a remote call, then restore a snapshot and try a different outcome. [Configure an agent and try a session](docs/mcp.md).
+Run `rbx-headless mcp --empty` through an MCP client, or replace `--empty` with `--project /absolute/path/to/default.project.json`. The local stdio server exposes 18 tools. An agent can join players, run Luau as one client, look at a player's interface, simulate a remote call, then restore a snapshot and try a different outcome. [Configure an agent and try a session](docs/mcp.md).
 
 ## Performance
 
@@ -150,7 +149,7 @@ In [five paired launches with v0.2.0](benchmarks/README.md) on an Apple M4 Pro, 
 | --- | --- |
 | Module logic, server rules, save retries | Live service quotas, real purchases and persistence |
 | Player joins, remote calls, client-specific state | Full replication, streaming and network timing |
-| Scheduled tasks, movement, obstacle queries and route tests | Exact physics, terrain, native rendering and device input |
+| Scheduled tasks, movement, obstacle queries and route tests | Exact physics, native rendering and device input |
 
 Use `--play` for the player lifecycle, `--boot` for the older server-only startup order or start scripts explicitly. Clients share a virtual clock and run cooperatively inside a test worker. Separate workers run in parallel. Test projects and agent commands must be trusted. [Read the runtime limits](docs/guide.md#runtime-behavior).
 
