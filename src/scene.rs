@@ -429,10 +429,18 @@ const CELL: f32 = 4.0;
 // The light of lamps in them is known to one part in so many.
 const STEPS: f32 = 42.5;
 
+fn safe_studio_path(name: &str) -> bool {
+    let path = std::path::Path::new(name);
+    path.file_name().is_some()
+        && path
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)))
+}
+
 // The triangles of one of the meshes that come with Studio, as `mesh` takes them, or
 // nothing when it isn't installed or the file is of a kind not known.
 pub fn meshed(name: &str) -> Option<Vec<u8>> {
-    if name.contains("..") {
+    if !safe_studio_path(name) {
         return None;
     }
     let data = std::fs::read(crate::native::content()?.join(name)).ok()?;
@@ -4653,4 +4661,30 @@ pub fn install(lua: &Lua, host: &Table) -> Result<()> {
             Ok(World { scene, eye })
         })?,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::safe_studio_path;
+
+    #[test]
+    fn studio_mesh_paths_stay_inside_content_dir() {
+        assert!(safe_studio_path("avatar/heads/head.mesh"));
+        assert!(safe_studio_path("avatar/meshes/leftarm.mesh"));
+
+        assert!(!safe_studio_path(""));
+        assert!(!safe_studio_path("."));
+        assert!(!safe_studio_path(".."));
+        assert!(!safe_studio_path("../secret.mesh"));
+        assert!(!safe_studio_path("avatar/../../secret.mesh"));
+        assert!(!safe_studio_path("/etc/passwd"));
+        assert!(!safe_studio_path("/avatar/heads/head.mesh"));
+        #[cfg(windows)]
+        {
+            assert!(!safe_studio_path(r"C:\Windows\win.ini"));
+            assert!(!safe_studio_path("C:/Windows/win.ini"));
+            assert!(!safe_studio_path(r"\\server\share\file.mesh"));
+            assert!(!safe_studio_path(r"\avatar\heads\head.mesh"));
+        }
+    }
 }

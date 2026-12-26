@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 $ErrorActionPreference = 'Stop'
-$exe = Get-Command rbx-headless -CommandType Application -ErrorAction Stop
+$exe = Get-Command rbx-headless -CommandType Application -TotalCount 1 -ErrorAction Stop
 $start = [System.Diagnostics.ProcessStartInfo]::new($exe.Source)
 $start.UseShellExecute = $false
 $start.WorkingDirectory = $PWD.ProviderPath
