@@ -1,12 +1,42 @@
 mod capture;
+mod clothes;
+mod clouds;
+mod compile;
+mod datatypes;
+mod descriptions;
+mod drives;
+mod dynamics;
 mod encoding;
+mod floors;
+mod fonts;
+mod frames;
+mod grass;
+mod hulls;
+mod impact;
+mod lens;
 mod mcp;
 mod native;
+mod order;
+mod painter;
 mod physics;
+mod pitch;
+mod pixels;
 mod random;
+mod reads;
+mod reflect;
+mod reverb;
 mod runtime;
+mod scene;
+mod smoothgrid;
+mod solid;
+mod sound;
 mod supervisor;
+mod surfaces;
+mod terrain;
 mod text;
+mod trig;
+mod typefaces;
+mod voxelgrid;
 
 use anyhow::{Context, Result, ensure};
 use clap::Parser;
@@ -19,7 +49,7 @@ use std::{env, fs, thread};
 
 /// Run Luau tests against an isolated, local Roblox data model.
 #[derive(Parser)]
-#[command(version = env!("RBX_HEADLESS_VERSION"))]
+#[command(version)]
 struct Args {
     #[command(subcommand)]
     command: Option<Mode>,
@@ -31,6 +61,12 @@ struct Args {
     /// Trusted offline models for InsertService, named by asset ID (.rbxm or .rbxmx)
     #[arg(long, global = true)]
     assets: Option<PathBuf>,
+    /// Directory for the pictures headless.screenshot and CaptureService save
+    #[arg(long, global = true)]
+    screenshots: Option<PathBuf>,
+    /// Directory for the sounds headless.record saves
+    #[arg(long, global = true)]
+    recordings: Option<PathBuf>,
     /// Maximum Luau heap per worker, in MiB (native allocations are separate)
     #[arg(long,global=true,default_value_t=256,value_parser=clap::value_parser!(u32).range(32..=2048))]
     heap_mib: u32,
@@ -49,12 +85,18 @@ struct Args {
     /// Join simulated players without starting client scripts
     #[arg(long, requires = "play")]
     server_only: bool,
+    /// Let os.clock and tick count the real time that scripts compute within a frame, as in Studio (runs are no longer equal)
+    #[arg(long, conflicts_with_all=["plain","check"])]
+    real_clock: bool,
     /// Fail Play on warnings, pending child waits or recorded compatibility limits
     #[arg(long, requires = "play")]
     strict: bool,
     /// Treat warnings from game or test code as test failures
     #[arg(long)]
     fail_on_warn: bool,
+    /// Make RunService:IsStudio() return false, as on a live server
+    #[arg(long)]
+    no_studio: bool,
     /// Skip automatic default.project.json detection
     #[arg(long, global = true)]
     empty: bool,
@@ -87,6 +129,9 @@ struct Args {
     /// Virtual milliseconds per DataStore operation
     #[arg(long, default_value_t = 0)]
     datastore_latency: u32,
+    /// Virtual milliseconds of one-way delay between the server and each client
+    #[arg(long, default_value_t = 0, value_parser=clap::value_parser!(u32).range(0..=10000))]
+    network_latency: u32,
     /// Virtual seconds of initial DataStore downtime
     #[arg(long, default_value_t = 0)]
     simulate_outage: u32,
@@ -96,9 +141,6 @@ struct Args {
     /// Save a scene replay or encode an offscreen MP4 during each test
     #[arg(long, value_enum, default_value = "off", conflicts_with = "check")]
     capture: capture::Mode,
-    /// Capture what this player's client sees (1 is the first player) instead of the server Workspace
-    #[arg(long, value_parser = clap::value_parser!(u32).range(1..))]
-    capture_player: Option<u32>,
     /// Destination for unique per-test folders (default .rbx-headless). Enables MCP recording when supplied.
     #[arg(long, global = true)]
     capture_dir: Option<PathBuf>,
@@ -298,9 +340,6 @@ fn run(args: &Args) -> Result<bool> {
                             .arg(job.path())
                             .arg("--fps")
                             .arg(args.fps.to_string());
-                        if let Some(player) = args.capture_player {
-                            command.arg("--capture-player").arg(player.to_string());
-                        }
                         Some(job)
                     }
                     Err(error) => {
@@ -323,6 +362,8 @@ fn run(args: &Args) -> Result<bool> {
                 .arg(args.datastore_error_rate.to_string())
                 .arg("--datastore-latency")
                 .arg(args.datastore_latency.to_string())
+                .arg("--network-latency")
+                .arg(args.network_latency.to_string())
                 .arg("--simulate-outage")
                 .arg(args.simulate_outage.to_string())
                 .arg("--datastore-budget")
@@ -330,6 +371,12 @@ fn run(args: &Args) -> Result<bool> {
             command.arg("--heap-mib").arg(args.heap_mib.to_string());
             if let Some(root) = &args.assets {
                 command.arg("--assets").arg(root);
+            }
+            if let Some(root) = &args.screenshots {
+                command.arg("--screenshots").arg(root);
+            }
+            if let Some(root) = &args.recordings {
+                command.arg("--recordings").arg(root);
             }
             let report = temp.path().join(format!("simulation-{i}.json"));
             if args.play {
@@ -350,6 +397,12 @@ fn run(args: &Args) -> Result<bool> {
             }
             if args.fail_on_warn {
                 command.arg("--fail-on-warn");
+            }
+            if args.no_studio {
+                command.arg("--no-studio");
+            }
+            if args.real_clock {
+                command.arg("--real-clock");
             }
             if args.plain {
                 command.arg("--plain");

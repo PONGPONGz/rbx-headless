@@ -46,6 +46,12 @@ impl Worker {
         if let Some(root) = &session.assets {
             cmd.arg("--assets").arg(root);
         }
+        if let Some(root) = &session.screenshots {
+            cmd.arg("--screenshots").arg(root);
+        }
+        if let Some(root) = &session.recordings {
+            cmd.arg("--recordings").arg(root);
+        }
         let mut child = cmd
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -105,6 +111,9 @@ pub struct Session {
     timeout: Duration,
     heap_mib: u32,
     assets: Option<PathBuf>,
+    screenshots: Option<PathBuf>,
+    recordings: Option<PathBuf>,
+    shots: u32,
     journal: Journal,
     snapshots: HashMap<String, Journal>,
     errors: VecDeque<String>,
@@ -124,7 +133,11 @@ impl Session {
         let assets = if let Some(root) = &args.assets {
             let snapshot = temp.path().join("assets");
             fs::create_dir(&snapshot)?;
-            for file in crate::runtime::local_models(root)?.into_values() {
+            let pictures = crate::runtime::local_files(root, &["png"])?.into_values();
+            for file in crate::runtime::local_models(root)?
+                .into_values()
+                .chain(pictures)
+            {
                 fs::copy(&file, snapshot.join(file.file_name().unwrap()))?;
             }
             Some(snapshot)
@@ -133,6 +146,9 @@ impl Session {
         };
         Ok(Self {
             assets,
+            screenshots: args.screenshots.clone(),
+            recordings: args.recordings.clone(),
+            shots: 0,
             heap_mib: args.heap_mib,
             worker: None,
             fps: args.fps,
@@ -221,7 +237,40 @@ impl Session {
         }
         Ok(result)
     }
-    fn apply(&mut self, tool: &str, args: Value) -> Result<Value> {
+    // Draws a player's screen. Like a capture it is never part of the journal.
+    fn shoot(&mut self, args: &Value, deadline: Instant) -> Result<Value> {
+        let file = match args["path"].as_str() {
+            Some(name) => crate::runtime::output_file(self.screenshots.as_deref(), name, "png")?,
+            None => {
+                self.shots += 1;
+                let file = self._temp.path().join(format!("shot-{}.png", self.shots));
+                file.to_string_lossy().into_owned()
+            }
+        };
+        let mut worker = match self.worker.take() {
+            Some(worker) => worker,
+            None => self.replay(&self.journal, deadline)?,
+        };
+        let request = json!({"tool":"take_screenshot","userId":args["userId"],"scale":args["scale"],"world":args["world"],"interface":args["interface"],"file":file});
+        let reply = worker.send(&request, deadline);
+        self.worker = Some(worker);
+        let mut result = reply?;
+        result["path"] = json!(file);
+        Ok(result)
+    }
+    // Where a recording goes, if it is to be kept or returned.
+    fn sound(&mut self, args: &Value) -> Result<Option<String>> {
+        if let Some(name) = args["path"].as_str() {
+            return crate::runtime::output_file(self.recordings.as_deref(), name, "wav").map(Some);
+        }
+        if args["audio"] != true {
+            return Ok(None);
+        }
+        self.shots += 1;
+        let file = self._temp.path().join(format!("sound-{}.wav", self.shots));
+        Ok(Some(file.to_string_lossy().into_owned()))
+    }
+    fn apply(&mut self, tool: &str, mut args: Value) -> Result<Value> {
         if tool == "get_errors" {
             return Ok(json!({"errors":self.errors}));
         }
@@ -240,6 +289,9 @@ impl Session {
         if tool == "set_capture" {
             return self.switch(serde_json::from_value(args["mode"].clone())?, deadline);
         }
+        if tool == "take_screenshot" {
+            return self.shoot(&args, deadline);
+        }
         if tool == "restore_state" {
             ensure!(
                 !self.recording(),
@@ -254,6 +306,15 @@ impl Session {
             self.journal = journal.clone();
             return Ok(json!({"restored":args["name"],"steps":self.journal.len()}));
         }
+        let sound = if tool == "record_sound" {
+            self.sound(&args)?
+        } else {
+            None
+        };
+        if let Some(file) = &sound {
+            args["file"] = json!(file);
+        }
+        let (named, wanted) = (args["path"].is_string(), args["audio"] == true);
         ensure!(
             self.journal.len() < 1024,
             "Session reached 1024 actions. Start a new server."
@@ -263,7 +324,7 @@ impl Session {
             None => self.replay(&self.journal, deadline)?,
         };
         let request = json!({"tool":tool,"args":args});
-        let result = match worker.send(&request, deadline) {
+        let mut result = match worker.send(&request, deadline) {
             Ok(v) => v,
             Err(e) => {
                 drop(worker);
@@ -278,6 +339,14 @@ impl Session {
         };
         self.worker = Some(worker);
         self.journal.push(Arc::new((request, result.clone())));
+        if let Some(file) = sound {
+            if wanted {
+                result["sound"] = json!(file);
+            }
+            if named {
+                result["path"] = json!(file);
+            }
+        }
         Ok(result)
     }
 }

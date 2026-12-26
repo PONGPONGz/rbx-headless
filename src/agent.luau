@@ -83,28 +83,25 @@ return function(host, headless, compile, run, sleep, clock)
 			remote:FireServer(table.unpack(args))
 			return true
 		end
-		if op == "simulate_pointer" then
-			assert((a.action == "scroll") == (a.amount ~= nil), "Only scroll requires amount")
-			if a.path then
-				assert(a.action == "tap" and not a.x and not a.y, "Use path only for tap without x,y")
-				headless.tap(player, find(headless.clientGame(player), a.path), a.device)
-			else
-				assert(a.x and a.y, "Expected x and y")
-				local point = Vector2.new(a.x, a.y)
-				if a.action == "scroll" then
-					assert(a.device ~= "touch", "Scroll requires mouse")
-					headless.scroll(player, point, a.amount)
-				elseif a.action == "tap" then
-					headless.tap(player, point, a.device)
-				else
-					headless.pointer(player, a.action, point, a.device)
-				end
-			end
-			return true
-		end
 		if op == "configure_datastore" then
 			headless.datastore.configure(a)
 			return true
+		end
+		if op == "record_sound" then
+			local who = assert(player or players:GetPlayers()[1], "No player to hear it")
+			local recorder = host.record(who, a.file)
+			sleep(a.seconds)
+			local heard = recorder.Stop()
+			local function loudness(from, to)
+				local left, right = heard:Level(from, to)
+				local power = (left * left + right * right) / 2
+				return if power < 1e-12 then -120 else math.round(100 * math.log10(power)) / 10
+			end
+			local each = {}
+			for i = 1, math.ceil(heard.Length - 1e-6) do
+				each[i] = loudness(i - 1, math.min(i, heard.Length))
+			end
+			return { seconds = heard.Length, loudness = loudness(0, heard.Length), perSecond = each }
 		end
 		if op == "advance_time" then
 			sleep(a.seconds)

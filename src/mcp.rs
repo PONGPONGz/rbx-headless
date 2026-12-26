@@ -89,15 +89,6 @@ fn tools() -> Vec<Value> {
         json!({"userId":id,"path":text,"args":{"type":"array"}}),
         &["userId", "path"],
     );
-    let signed = json!({"type":"number","minimum":-1e9,"maximum":1e9});
-    add(
-        "simulate_pointer",
-        "Send down, move, up, tap or scroll to one client. Use capture pixels x,y or a client GuiButton path for tap. Scroll requires a signed amount and mouse.",
-        json!({"userId":id,"action":{"type":"string","enum":["down","move","up","tap","scroll"],"maxLength":6},
-        "device":{"type":"string","enum":["mouse","touch"],"maxLength":5,"default":"mouse"},
-        "x":signed,"y":signed,"amount":signed,"path":text}),
-        &["userId", "action"],
-    );
     add(
         "configure_datastore",
         "Change simulated DataStore faults. Latency is in ms, outage in seconds from now, budget in requests per minute (0 unlimited).",
@@ -115,6 +106,18 @@ fn tools() -> Vec<Value> {
         "Set this session's 3D capture to replay, render or off. Requires mcp --capture-dir. Changing mode saves the previous file. Off by default.",
         json!({"mode":{"type":"string","enum":["off","replay","render"],"maxLength":6}}),
         &["mode"],
+    );
+    add(
+        "take_screenshot",
+        "Draw what a player sees, the world from their camera with their interface over it, and return it as a PNG image. world:false leaves the world out, and interface:false the interface. With path it is also kept in the directory given to mcp --screenshots.",
+        json!({"userId":id,"scale":{"type":"number","minimum":0.1,"maximum":4},"world":{"type":"boolean"},"interface":{"type":"boolean"},"core":{"type":"boolean"},"path":text}),
+        &[],
+    );
+    add(
+        "record_sound",
+        "Advance virtual time and record what a player hears meanwhile. Returns how loud it was in dB, 0 being the loudest and -120 silence, as a whole and second by second. With audio:true it returns the sound too, as a WAV file. With path it is kept in the directory given to mcp --recordings.",
+        json!({"userId":id,"seconds":{"type":"number","minimum":0.1,"maximum":60},"audio":{"type":"boolean"},"path":text}),
+        &["seconds"],
     );
     add(
         "get_errors",
@@ -160,7 +163,8 @@ fn validate(schema: &Value, input: &Value) -> Result<()> {
                 .as_array()
                 .is_some_and(|a| spec["items"].is_null() || a.iter().all(Value::is_string)),
             Some("integer" | "number") => v.as_f64().is_some_and(|n| {
-                (spec["type"] != "integer" || v.is_u64())
+                n >= 0.0
+                    && (spec["type"] != "integer" || v.is_u64())
                     && n >= spec["minimum"].as_f64().unwrap_or(0.0)
                     && n <= spec["maximum"].as_f64().unwrap_or(f64::MAX)
             }),
@@ -254,6 +258,22 @@ impl Server {
                     return Some(error(-32602, &e.to_string()));
                 }
                 match self.call(args, name, input) {
+                    Ok(data) if name == "take_screenshot" => {
+                        let image = std::fs::read(data["path"].as_str().unwrap_or(""));
+                        let image = crate::encoding::base64(&image.unwrap_or_default());
+                        json!({"content":[{"type":"image","data":image,"mimeType":"image/png"},{"type":"text","text":data.to_string()}],"structuredContent":data,"isError":false})
+                    }
+                    Ok(mut data) if name == "record_sound" => {
+                        let file = data.as_object_mut().and_then(|d| d.remove("sound"));
+                        let mut content = vec![json!({"type":"text","text":data.to_string()})];
+                        if let Some(file) = file {
+                            let sound = std::fs::read(file.as_str().unwrap_or(""));
+                            let sound = crate::encoding::base64(&sound.unwrap_or_default());
+                            content
+                                .push(json!({"type":"audio","data":sound,"mimeType":"audio/wav"}));
+                        }
+                        json!({"content":content,"structuredContent":data,"isError":false})
+                    }
                     Ok(data) => {
                         json!({"content":[{"type":"text","text":data.to_string()}],"structuredContent":data,"isError":false})
                     }

@@ -22,6 +22,17 @@ pub struct Options {
     studio: Option<PathBuf>,
 }
 
+/// The content folder of an installed Studio, which holds its fonts and textures.
+pub fn content() -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    let dir = PathBuf::from("/Applications/RobloxStudio.app/Contents/Resources/content");
+    #[cfg(windows)]
+    let dir = platform::installed()?.parent()?.join("content");
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let dir = PathBuf::new();
+    dir.is_dir().then_some(dir)
+}
+
 pub fn run(args: &Args, opts: &Options) -> Result<()> {
     ensure!(
         !args.empty && !args.check && args.eval.is_none() && args.paths.is_empty(),
@@ -46,16 +57,6 @@ pub fn run(args: &Args, opts: &Options) -> Result<()> {
     anyhow::bail!("Native Studio capture requires macOS 15+ or Windows 10 1903+");
 }
 
-pub(crate) fn fonts_dir() -> Option<PathBuf> {
-    #[cfg(any(target_os = "macos", windows))]
-    {
-        platform::fonts_dir()
-    }
-    #[cfg(not(any(target_os = "macos", windows)))]
-    {
-        None
-    }
-}
 #[cfg(any(target_os = "macos", windows))]
 mod platform {
     use super::*;
@@ -80,7 +81,7 @@ mod platform {
         Some("/Applications/RobloxStudio.app/Contents/MacOS/RobloxStudio".into())
     }
     #[cfg(windows)]
-    fn installed() -> Option<PathBuf> {
+    pub(super) fn installed() -> Option<PathBuf> {
         let mut candidates = Vec::new();
         for base in ["LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)"]
             .iter()
@@ -99,13 +100,6 @@ mod platform {
         candidates
             .into_iter()
             .max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok())
-    }
-    pub(super) fn fonts_dir() -> Option<PathBuf> {
-        let mut dir = installed()?;
-        dir.pop();
-        #[cfg(target_os = "macos")]
-        dir.push("../Resources");
-        Some(dir.join("content/fonts"))
     }
 
     #[cfg(target_os = "macos")]

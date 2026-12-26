@@ -1,0 +1,545 @@
+# Cases that do not answer as Studio did, as "recording: case: why". The test fails
+# when one of them starts to match, so the list only shrinks.
+
+# Studio's own surroundings, which no two runs share
+trees: game JobId: this simulator names each server headless-<seed>, so a test can tell servers apart
+trees: pl NumPlayers: the recording had Studio's own player in the game
+trees: ws DistributedGameTime: it depends on how long the script had run
+trees: fall frames: Studio's frames vary in length, and it stepped the first one longer
+signals: changed misc: read on a line that read Changed from other classes first, a value object's Changed gives the property's name in Studio; on a line of its own it gives the value, as here
+
+# The first frames after a place starts
+starts: Whole AbsoluteSize: Studio gives its ScreenGuis the screen's size one after another, so the next one is still 800 by 600 while the first tells of it; here all have it at once
+starts: Whole half AbsolutePosition: Studio gives its ScreenGuis the screen's size one after another, so the next one is still 800 by 600 while the first tells of it; here all have it at once
+starts: Whole half AbsoluteSize: Studio gives its ScreenGuis the screen's size one after another, so the next one is still 800 by 600 while the first tells of it; here all have it at once
+trees: order4: Studio's first frame after start resumes a waiting thread before any simulation event
+trees-deferred: order4: the same
+
+# Contacts, which a different physics engine resolves
+trees: bounce trace: each bounce depends on where in a frame the last one ended
+trees: hinge2: a motorless hinge swings a little slower
+values: rest gap: parts rest within 0.001 studs of Studio's, and a client's within 0.03
+values: slides: sliding parts stop within 0.1 studs of Studio's
+hinges: Motor surface constant 1 20: at 620 radians a second, how far a wheel seems to turn in a frame depends on how each step's turn is rounded
+vehicles: random 102: with a TurnSpeed of 0 and hardly any turn, the last digit of the car's turn decides whether its wheels brake
+
+# Joints
+joints: j c0 anchored part1: Studio places a new joint's parts only when something reads them, so a side anchored in between stays where it was
+joints: j motor transform: Studio shows a Motor6D's Transform on parts outside a Model after a frame
+joints: bav: the speed differs by 0.00001
+joints: bv: the speed differs by 0.00002
+joints: alignpos sag: Studio's hang 0.0001 studs lower
+joints: alignpos sag weak: the same
+welds: k events: writing C0 reports the part's own CFrame change at once here, and with the next frame in Studio
+
+# Values too small, too large or too close to a limit for either engine to answer well
+oddframes: new2 odd: a CFrame looking at its own position is NaN here and zeros there
+oddframes: lookAt odd up: an up vector of zero length is NaN here
+oddframes: lookAlong odd up: the same
+oddframes: odd ptobject: a NaN in one axis spreads to the others in Studio
+oddframes: unit odd: the Unit of vectors past 1e19 long
+tolerances: denormal: Studio keeps numbers under 1e-38 as they are and this flushes them
+tolerances: lerp x2: where Lerp stops turning between frames 2 degrees apart
+rotations: part setrotation: a turn the wrong way round
+rotations: attachment set: axes that differ by a few millionths
+arguments: pos dotf: Vector3.Dot(v, 5) names the method
+operators: new DateTime.fromIsoDate: a year past 9999 is read here as no date
+methods: Camera:GetRenderCFrame: the recording cuts a number short
+methods: Camera:ScreenPointToRay: the recording cuts a number short
+methods: Camera:ViewportPointToRay: the recording cuts a number short
+methods: WorldModel:GetPartsInPart: Studio checks the part before the OverlapParams
+methods-client: AudioPlayer:Stop: Studio's mixer clock ran below zero, so 5 was no time it could give
+methods-client: Workspace:GetNumAwakeParts: the recording had parts of earlier probes still falling
+states: SeatWeld destroyed, then Jump: in other runs in Studio it jumps, as here
+writes: CharacterMesh.BaseTextureId: a negative ID is kept as 0 here
+writes: CharacterMesh.MeshId: a negative ID is kept as 0 here
+writes: CharacterMesh.OverlayTextureId: a negative ID is kept as 0 here
+writes: LinearVelocity.LineVelocity: Studio reads a speed of 0 as -0
+reports: tangents 2 SecondaryTangentAxis: Studio reports an axis it refused
+layouts: scroll 58: whether a hidden ScrollingFrame moves what is in it with its CanvasPosition comes out the other way
+layouts: auto 10: an automatic size in a nested layout settles at another value in Studio
+layouts: auto 18: an automatic size in a nested layout settles at another value in Studio
+layouts: auto 29: an automatic size in a nested layout settles at another value in Studio
+layouts: auto 40: an automatic size in a nested layout settles at another value in Studio
+layouts: auto 52: an automatic size in a nested layout settles at another value in Studio
+layouts: auto 73: an automatic size in a nested layout settles at another value in Studio
+layouts: auto 9: an automatic size in a nested layout settles at another value in Studio
+layouts: flex 34: a member that both flexes and is constrained gets another size in Studio
+layouts: flex 41: a member that both flexes and is constrained gets another size in Studio
+layouts: flex 72: a member that both flexes and is constrained gets another size in Studio
+layouts: scroll 13: the bars or canvas of a nested ScrollingFrame settle at another size in Studio
+layouts: scroll 14: the bars or canvas of a nested ScrollingFrame settle at another size in Studio
+layouts: scroll 35: the bars or canvas of a nested ScrollingFrame settle at another size in Studio
+layouts: scroll 38: the bars or canvas of a nested ScrollingFrame settle at another size in Studio
+layouts: scroll 49: the bars or canvas of a nested ScrollingFrame settle at another size in Studio
+layouts: table 2: a table with more or odd rows sizes them another way in Studio
+layouts: table 28: a table with more or odd rows sizes them another way in Studio
+layouts: auto 33: objects that size themselves and flex settle at another size in Studio
+layouts: auto 35: objects that size themselves and flex settle at another size in Studio
+interfaces: auto 1: an automatic size in a nested layout settles at another value in Studio
+interfaces: auto 11: an automatic size in a nested layout settles at another value in Studio
+interfaces: auto 14: an automatic size in a nested layout settles at another value in Studio
+interfaces: auto 39: an automatic size in a nested layout settles at another value in Studio
+interfaces: auto 44: an automatic size in a nested layout settles at another value in Studio
+interfaces: auto 59: an automatic size in a nested layout settles at another value in Studio
+interfaces: auto 7: an automatic size in a nested layout settles at another value in Studio
+interfaces: auto 78: an automatic size in a nested layout settles at another value in Studio
+interfaces: auto 80: an automatic size in a nested layout settles at another value in Studio
+interfaces: flex 32: a member that both flexes and is constrained gets another size in Studio
+interfaces: flex 54: a member that both flexes and is constrained gets another size in Studio
+interfaces: scroll 30: the bars or canvas of a nested ScrollingFrame settle at another size in Studio
+interfaces: scroll 34: the bars or canvas of a nested ScrollingFrame settle at another size in Studio
+interfaces: scroll 4: the bars or canvas of a nested ScrollingFrame settle at another size in Studio
+interfaces: scroll 51: the bars or canvas of a nested ScrollingFrame settle at another size in Studio
+interfaces: scroll 54: the bars or canvas of a nested ScrollingFrame settle at another size in Studio
+interfaces: table 60: a table with more or odd rows sizes them another way in Studio
+interfaces: text 11: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 19: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 24: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 33: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 40: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 42: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 45: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 54: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 58: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 59: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 76: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 77: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 8: whether empty rich text fits, in one of its texts, comes out the other way
+interfaces: auto 73: a nested text object or the layout around it settles at another size in Studio
+interfaces: auto 8: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 28: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 50: a nested text object or the layout around it settles at another size in Studio
+interfaces: text 7: a nested text object or the layout around it settles at another size in Studio
+texts: 164 TextBox Text:~Tab~bed Font:Kalam TextSize:14 Size:{0, 50}, {0, 20} Scale:2: measured a pixel or a step in size apart
+texts: 287 TextButton Text:~Tab~bed Font:LuckiestGuy TextSize:36 Size:{0, 20}, {0, 20} TextTruncate:SplitWord: cut short at another character in Studio
+texts: 310 TextButton Text:~ Font:Code TextSize:60 Size:{0, 20}, {0, 120} TextScaled:true TextTruncate:SplitWord AutomaticSize:None: cut short at another character in Studio
+texts: 427 TextButton Text:x~y z~~long last line here Font:Code TextSize:24 Size:{0, 150}, {0, 30} TextWrapped:true TextTruncate:AtEnd: cut short at another character in Studio
+texts: 443 TextButton Text:x~y z~~long last line here Font:BuilderSans TextSize:36 Size:{0, 100}, {0, 20} TextTruncate:SplitWord Pad: cut short at another character in Studio
+texts: 444 TextBox Text:one  two   three Font:Code TextSize:36 Size:{0, 150}, {0, 10} TextTruncate:SplitWord: cut short at another character in Studio
+texts: 486 TextBox Text:~lead and trail  Font:Legacy TextSize:24 Size:{0, 50}, {0, 20} TextScaled:true LineHeight:1.5 TextTruncate:SplitWord: cut short at another character in Studio
+texts: <B>cap</B>: a pixel narrower in Studio
+texts: <font size:"0">zero</font>: text of size 0 is a pixel wider here
+texts: size BuilderSans 3 60: a line in Studio is a pixel wider or narrower, or breaks at another place
+texts: size FredokaOne 3 60: a line in Studio is a pixel wider or narrower, or breaks at another place
+texts: size Legacy 12 60: a line in Studio is a pixel wider or narrower, or breaks at another place
+texts: size Legacy 5 60: a line in Studio is a pixel wider or narrower, or breaks at another place
+texts: size LuckiestGuy 3 60: a line in Studio is a pixel wider or narrower, or breaks at another place
+texts: 25 TextLabel Text:x~y z~~long last line here Font:SourceSans TextSize:24 Size:{0, 600}, {0, 10} TextWrapped:true LineHeight:2 TextTruncate:SplitWord AutomaticSize:X Range:20-30: cut or scaled text in little room is measured apart
+labels: parent X label X scale UIListLayout wrap false: Studio measures the label again after a change of text and then counts it as fitting
+bodies: R15 on a body in ReplicatedStorage: Studio leaves the Handle of a body outside the Workspace a little below its place
+bodies: R6 on a body in ReplicatedStorage: Studio places a welded Handle only once the body is in the Workspace
+bodies: R6 a Handle taken out: Studio places a welded Handle at the next step, and this one left before it
+births: R15 machine off, on: Studio finds no floor for one frame once the states run again
+births: R6 dead before, state: a fallen body that is still getting up lands a frame later in Studio
+maps: k1 91.2.4 r2.5 j: Studio picks another way; the cause is not found yet
+maps: k1 95.6.1 r2.5: Studio picks another way; the cause is not found yet
+maps: k2 96.11.2 r2.5 j: Studio picks another way; the cause is not found yet
+maps: k3 91.8.1 r2.5 j: Studio picks another way; the cause is not found yet
+maps: k3 93.8.3 r1.5 j: Studio picks another way; the cause is not found yet
+maps: k3 94.28.3 r0.5 j: Studio picks another way; the cause is not found yet
+maps: k3 95.28.1 r2.5 j: Studio picks another way; the cause is not found yet
+maps: k3 95.28.3 r2.5: Studio picks another way; the cause is not found yet
+maps: k3 95.32.2 r1.5 j: Studio picks another way; the cause is not found yet
+maps: k3 95.4.3 r2.5 j: Studio picks another way; the cause is not found yet
+maps: k3 96.24.4 r0.5 j: Studio picks another way; the cause is not found yet
+maps: k3 97.36.2 r2.5 j: Studio picks another way; the cause is not found yet
+maps: k3 97.36.4 r2.5 j: Studio picks another way; the cause is not found yet
+maps: k3 97.4.2 r1 j: Studio picks another way; the cause is not found yet
+costs: maps 103.38.3 k2: Studio's way or its heights differ; the cause is not found yet
+costs: maps 104.14.4 k2: Studio's way or its heights differ; the cause is not found yet
+costs: maps 104.18.3 k2: Studio's way or its heights differ; the cause is not found yet
+costs: maps 104.2.1 k2: Studio's way or its heights differ; the cause is not found yet
+costs: maps 104.26.4 k2: Studio's way or its heights differ; the cause is not found yet
+costs: maps 104.33.3 k1: Studio's way or its heights differ; the cause is not found yet
+costs: maps 104.40.2 k0: Studio's way or its heights differ; the cause is not found yet
+costs: several two zones c: of two zones in one place Studio takes either
+slopes: maps 107.11.1 k3: Studio's way or its heights differ; the cause is not found yet
+slopes: maps 107.18.4 k2: Studio's way or its heights differ; the cause is not found yet
+slopes: maps 107.2.4 k2: Studio's way or its heights differ; the cause is not found yet
+slopes: maps 107.22.3 k2: Studio's way or its heights differ; the cause is not found yet
+slopes: maps 107.35.2 k3: Studio's way or its heights differ; the cause is not found yet
+slopes: maps 107.40.4 k0: Studio's way or its heights differ; the cause is not found yet
+slopes: maps 107.5.2 k1: Studio's way or its heights differ; the cause is not found yet
+slopes: maps 108.15.4 k3: Studio's way or its heights differ; the cause is not found yet
+slopes: maps 108.31.4 k3: Studio's way or its heights differ; the cause is not found yet
+slopes: maps 108.34.4 k2: Studio's way or its heights differ; the cause is not found yet
+slopes: maps 108.35.4 k3: Studio's way or its heights differ; the cause is not found yet
+slopes: maps 108.7.3 k3: Studio's way or its heights differ; the cause is not found yet
+slopes: maps 108.8.1 k0: Studio's way or its heights differ; the cause is not found yet
+slopes: maps 107.10.4 k2: a waypoint, bend, height or label along the way is another one; the cause is not known
+slopes: maps 107.18.2 k2: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.13.3 k1: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.13.4 k1: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.14.2 k2: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.16.3 k0: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.18.3 k2: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.2.4 k2: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.20.1 k0: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.20.2 k0: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.20.3 k0: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.20.4 k0: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.23.2 k3: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.27.4 k3: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.3.4 k3: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.35.2 k3: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.38.4 k2: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.39.2 k3: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.5.2 k1: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.6.1 k2: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 109.6.2 k2: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 110.1.1 k1: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 110.11.2 k3: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 110.15.1 k3: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 110.19.3 k3: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 110.23.3 k3: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 110.25.3 k1: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 110.26.2 k2: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 110.3.3 k3: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 110.31.3 k3: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 110.31.4 k3: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 110.34.4 k2: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 110.6.3 k2: a waypoint, bend, height or label along the way is another one; the cause is not known
+grounds: maps 110.7.3 k3: a waypoint, bend, height or label along the way is another one; the cause is not known
+links: ends in storage: Studio uses a link kept in ReplicatedStorage; here only links in the Workspace count
+links: maps 201.23.3 k2: Studio's way differs; the cause is not found yet
+links: maps 201.23.4 k3: Studio's way differs; the cause is not found yet
+links: maps 201.9.3 k2: Studio's way differs; the cause is not found yet
+links: maps 202.33.3 k2: Studio's way differs; the cause is not found yet
+climbs: climb alone: the goal is the top of a lone truss, and Studio starts and ends the way elsewhere
+climbs: climb alone thin: the goal is the top of a lone truss, and Studio starts and ends the way elsewhere
+climbs: corner past 0: Studio's way takes another climb; the cause is not found yet
+climbs: facing +x wall 4 off: Studio lists a point of the bend three times
+climbs: map 303.14.4 k3: Studio's way differs; the cause is not found yet
+climbs: map 303.15.2 k1: Studio's way differs; the cause is not found yet
+climbs: map 303.3.2 k1: Studio's way differs; the cause is not found yet
+climbs: map 303.31.4 k3: Studio's way differs; the cause is not found yet
+climbs: map 303.33.4 k3: Studio's way differs; the cause is not found yet
+climbs: map 303.35.2 k1: Studio's way differs; the cause is not found yet
+climbs: map 303.36.4 k3: Studio's way differs; the cause is not found yet
+climbs: map 303.37.3 k2: Studio's way differs; the cause is not found yet
+climbs: map 303.38.4 k3: Studio's way differs; the cause is not found yet
+climbs: map 303.7.4 k3: Studio's way differs; the cause is not found yet
+climbs: map 304.21.4 k3: Studio's way differs; the cause is not found yet
+climbs: map 304.28.2 k1: Studio's way differs; the cause is not found yet
+climbs: map 304.37.4 k3: Studio's way differs; the cause is not found yet
+climbs: map 304.4.4 k3: Studio's way differs; the cause is not found yet
+climbs: map 304.6.4 k3: Studio's way differs; the cause is not found yet
+leaps: corner -1,1 going 1,1: Studio gives three waypoints on the one corner that the way touches, and this goes straight on
+hills: held 5 17: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 6 10: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 6 13: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 6 3: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 6 4: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 6 8: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 7 2: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 7 5: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 8 10: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 8 11: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 8 15: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 8 20: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 8 23: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 9 15: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 9 16: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 9 20: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 9 5: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 9 6: a waypoint, bend or label along the way is another one; the cause is not known
+hills: held 9 8: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 0.5 13: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 0.5 23: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 0.5 31: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 0.5 32: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.05 13: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.05 23: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.05 31: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.05 32: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.5 13: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.5 23: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.5 31: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.5 32: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.5 41: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.5 51: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.7 13: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.7 15: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.7 23: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.7 25: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.7 31: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.7 32: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.7 41: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.7 51: a waypoint, bend or label along the way is another one; the cause is not known
+hills: pocket 1.7 52: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 4 12: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 4 15: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 4 16: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 4 8: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 5 11: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 5 16: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 5 17: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 5 1: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 5 21: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 5 4: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 5 5: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 5 6: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 5 7: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 5 9: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 6 22: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 6 24: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 6 3: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 7 10: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 7 15: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 7 1: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 7 21: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 7 6: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 7 8: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 7 9: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 5 24: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 6 14: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 6 20: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 6 22: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 6 7: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 6 8: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 7 16: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 7 22: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 8 10: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 8 16: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 8 17: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 8 1: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 8 20: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 8 5: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 9 10: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 9 12: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 9 3: a waypoint, bend or label along the way is another one; the cause is not known
+hills: unseen 9 8: a waypoint, bend or label along the way is another one; the cause is not known
+hills: route 7 24: a waypoint, bend, height or label along the way is another one; the cause is not known
+terrain: ground map1 -1: the ray meets the ground equally far from two corners and names the other one's material
+terrain: ground map2 -1: the ray meets the ground equally far from two corners and names the other one's material
+terrain: ground map2 -2: the ray meets the ground equally far from two corners and names the other one's material
+terrain: ground map2 -4: the ray meets the ground equally far from two corners and names the other one's material
+terrain: ground map2 2: the ray meets the ground equally far from two corners and names the other one's material
+terrain: ground map2 4: the ray meets the ground equally far from two corners and names the other one's material
+terrain: ground map2 7: the ray meets the ground equally far from two corners and names the other one's material
+terrain: ground map3 -4: the ray meets the ground equally far from two corners and names the other one's material
+terrain: write Grass 0.3: a share of a voxel halfway between two steps rounds the other way
+terrain: write Water 0.3: a share of a voxel halfway between two steps rounds the other way
+terrain: ground map1 5: the ray meets the ground equally far from two corners and names the other one's material
+terrain: ground map4 -3: the ray meets the ground equally far from two corners and names the other one's material
+terrain: ground map4 -4: the ray meets the ground equally far from two corners and names the other one's material
+gedge: within: a tile with one voxel in it does not show an edit to a cast from inside it in Studio, but does to one from above
+waters: moving corz30 -0.2: the part turns or moves a few hundredths faster or slower
+waters: moving corz30 -0.6: the part turns or moves a few hundredths faster or slower
+waters: moving corz30 -1.0: the part turns or moves a few hundredths faster or slower
+waters: moving corz30 -1.4: the part turns or moves a few hundredths faster or slower
+waters: moving corz30 0.2: the part turns or moves a few hundredths faster or slower
+waters: moving cylS45 -0.2: the part turns or moves a few hundredths faster or slower
+waters: moving cylS45 -0.6: the part turns or moves a few hundredths faster or slower
+waters: moving cylS45 -1.0: the part turns or moves a few hundredths faster or slower
+waters: moving cylS45 0.2: the part turns or moves a few hundredths faster or slower
+waters: moving cylS45 0.6: the part turns or moves a few hundredths faster or slower
+waters: moving cylS45 1.0: the part turns or moves a few hundredths faster or slower
+waters: moving deepCor2 ny: the part turns or moves a few hundredths faster or slower
+waters: moving mWednz 0: the part turns or moves a few hundredths faster or slower
+waters: moving mWedx 0: the part turns or moves a few hundredths faster or slower
+waters: moving mWedz -0.6: the part turns or moves a few hundredths faster or slower
+waters: moving mWedz 0: the part turns or moves a few hundredths faster or slower
+waters: still cor -0.2: the part turns or moves a few hundredths faster or slower
+waters: still cor -0.6: the part turns or moves a few hundredths faster or slower
+waters: still cor 0.2: the part turns or moves a few hundredths faster or slower
+measures: m5 81: a member's UIScale counts twice in a list that flexes in Studio
+measures: m5 82: a member's UIScale counts twice in a list that flexes in Studio
+measures: m5 84: a member's UIScale counts twice in a list that flexes in Studio
+measures: rows Center None top ColumnMajor: a centered table with columns first starts further left than its parent when that sizes itself in Studio
+measures: rows Center Y top ColumnMajor: a centered table with columns first starts further left than its parent when that sizes itself in Studio
+
+# Bodies on joints and movers that stray, by at most the studs given
+rigs: apart rope side 2 0.5: the two part more with each bounce off its limit; the cause is not known (0.41 studs)
+rigs: apart rope side 7.9 0.5: the two part more with each bounce off its limit; the cause is not known (0.58 studs)
+rigs: ball limits 1: the two part more with each bounce off its limit; the cause is not known (0.97 studs)
+rigs: basic free impulse at: it goes another way in time; the cause is not known (0.24 studs)
+rigs: basic hinge limits: how much speed a hinge's angle limit gives back under gravity is not worked out (0.31 studs)
+rigs: basic hinge limits bounce: how much speed a hinge's angle limit gives back under gravity is not worked out (0.40 studs)
+rigs: basic hinge swing: it goes another way in time; the cause is not known (1.31 studs)
+rigs: basic rod limits: a rod's LimitAngle1 throws the body into a tumble in Studio (1.33 studs)
+rigs: basic rope: it goes another way in time; the cause is not known (0.34 studs)
+rigs: basic rope bounce: the two part more with each bounce off its limit; the cause is not known (0.73 studs)
+rigs: cylinder limits: the two part more with each bounce off its limit; the cause is not known (0.45 studs)
+rigs: hinge limits 0: how much speed a hinge's angle limit gives back under gravity is not worked out (0.31 studs)
+rigs: hinge limits 0.5: how much speed a hinge's angle limit gives back under gravity is not worked out (0.63 studs)
+rigs: hinge limits 1: how much speed a hinge's angle limit gives back under gravity is not worked out (3.35 studs)
+rigs: hinge softlock: it goes another way in time; the cause is not known (0.22 studs)
+rigs: pair alignone lookat: it goes another way in time; the cause is not known (0.40 studs)
+rigs: pair line: it goes another way in time; the cause is not known (0.27 studs)
+rigs: prismatic limits: the two part more with each bounce off its limit; the cause is not known (0.45 studs)
+rigs: random 14 RopeConstraint: the two part more with each bounce off its limit; the cause is not known (1.62 studs)
+rigs: random 16 AlignPosition: it goes another way in time; the cause is not known (0.47 studs)
+rigs: random 18 UniversalConstraint: it goes another way in time; the cause is not known (0.33 studs)
+rigs: random 19 CylindricalConstraint: it goes another way in time; the cause is not known (0.2 studs)
+rigs: random 23 BallSocketConstraint: it goes another way in time; the cause is not known (0.33 studs)
+rigs: random 24 RopeConstraint: a winch's rope catches what falls onto it more sharply here (8.40 studs)
+rigs: random 28 UniversalConstraint: it goes another way in time; the cause is not known (0.90 studs)
+rigs: random 31 HingeConstraint: it goes another way in time; the cause is not known (0.39 studs)
+rigs: random 36 AlignPosition: it goes another way in time; the cause is not known (0.75 studs)
+rigs: random 38 UniversalConstraint: it goes another way in time; the cause is not known (1.62 studs)
+rigs: random 4 RopeConstraint: a winch's rope catches what falls onto it more sharply here (7.51 studs)
+rigs: random 41 HingeConstraint: it goes another way in time; the cause is not known (0.42 studs)
+rigs: random 43 BallSocketConstraint: it goes another way in time; the cause is not known (1.39 studs)
+rigs: random 44 RopeConstraint: the two part more with each bounce off its limit; the cause is not known (0.79 studs)
+rigs: random 48 UniversalConstraint: it goes another way in time; the cause is not known (2.09 studs)
+rigs: random 51 HingeConstraint: it goes another way in time; the cause is not known (0.95 studs)
+rigs: random 54 RopeConstraint: the two part more with each bounce off its limit; the cause is not known (0.77 studs)
+rigs: random 9 CylindricalConstraint: it goes another way in time; the cause is not known (0.46 studs)
+rigs: rod limit spin 0: a rod's LimitAngle1 throws the body into a tumble in Studio (6.64 studs)
+rigs: rod limit1: a rod's LimitAngle1 throws the body into a tumble in Studio (3.67 studs)
+rigs: rod limit1 turned: a rod's LimitAngle1 throws the body into a tumble in Studio (12.43 studs)
+rigs: rod limits spin: a rod's LimitAngle1 throws the body into a tumble in Studio (2.36 studs)
+rigs: rope restitution 0.3: the two part more with each bounce off its limit; the cause is not known (0.21 studs)
+rigs: rope restitution 0.8: the two part more with each bounce off its limit; the cause is not known (0.64 studs)
+rigs: rope restitution 1: the two part more with each bounce off its limit; the cause is not known (1.55 studs)
+rigs: slide limits 1 12: the two part more with each bounce off its limit; the cause is not known (0.27 studs)
+rigs: universal limits 1: the two part more with each bounce off its limit; the cause is not known (0.97 studs)
+rigs: winch fast: it goes another way in time; the cause is not known (0.89 studs)
+
+# Tweens, tracks and blasts
+tweens: taken then pause and play: read a frame apart
+tracks: back from 0.3 true: whole frames from the end of its loop, so rounding decides whether it lands on the end or passes it
+tracks: back seek 0.05 true: whole frames from the end of its loop, as above
+tracks: back seek 0.5 true: whole frames from the end of its loop, as above
+tracks: fade in: the fade is read a frame apart
+tracks: from 5 true: Studio told DidLoop in one recording and not in the other
+blasts: man R15 7 1: Studio told FallingDown for this distance and turn, and not for those beside it
+starters: humanoid and body: the body is still settling when it is measured, at another height in each recording
+remotes-deferred: first spawn: Studio's client had not taken the whole model yet, whose head came after the handlers ran
+remotes-deferred: respawn: Studio's client had not taken the whole model yet, whose head came after the handlers ran
+arrivals: links: a loose part welded between two anchored ones brings only one of them here, the one that holds it; Studio brought the other
+arrivals-improved: links: a loose part welded between two anchored ones brings only one of them here, the one that holds it; Studio brought the other
+arrivals: new atomic: what a model holds arrives in an order that changes from run to run in Studio
+arrivals: built atomic: what a model holds arrives in an order that changes from run to run in Studio
+arrivals-improved: new atomic: what a model holds arrives in an order that changes from run to run in Studio
+arrivals-improved: new model: what a model holds arrives in an order that changes from run to run in Studio
+strolls-wide: 18 puts p38: the 5 seconds that the regions around a jump stay end just before this look in Studio and just after it here
+hops: 35 extra moves: when an extra focus moves, Studio sent the new regions before it took the old ones away
+strolls: 25 destroys l25: the 5 seconds that a requested place stays end just before this look in Studio and just after it here
+soils: same frame on the client: about one first edit in eight could be hit at once in Studio; here none can before the next step
+tenants: in old ground: a part whose top lies exactly in the surface hangs there in Studio and falls here
+tenants: in new ground: a part whose top lies exactly in the surface hangs there in Studio and falls here
+tenants: in new thin ground: a part whose top lies exactly in the surface hangs there in Studio and falls here
+styles: select Frame: Studio styled nothing yet when the first sheet of the session was asked for
+styles: select TextLabel: Studio styled nothing yet when the first sheets of the session were asked for
+hits: draw itself turned: an image drawn turned on itself reads what was drawn before in another order
+hits: turned 0: Studio had not laid out the first interface of the session yet
+seams: call AddFace: Studio takes a UV ID for a vertex here
+seams: call AddTriangle: Studio takes a UV ID for a vertex here
+seams: call FindClosestPointOnSurface: which of several equally near elements is found
+seams: call GetFacsPose: NaN as an enum item
+seams: call MergeVertices: which merges the returned map names
+seams: call RaycastLocal: which of several equally near elements is found
+seams: call SetFacsBonePose: NaN as an enum item
+seams: call SetFacsPose: NaN as an enum item
+seams: closest vertex: which of several equally near elements is found
+seams: merge 29: which merges the returned map names
+seams: triangulate 2: the diagonal of a quad that crosses itself
+sheets: ease delay: the frame in which a transition starts
+sheets: ease new rule's: the frame in which a transition starts
+vertices: closest: which of several equally near elements is found
+vertices: merge: which merges the returned map names
+vertices: random 10: which of several equally near elements is found
+vertices: random 12: which of several equally near elements is found
+vertices: random 18: which of several equally near elements is found
+vertices: random 19: the closest point of triangles without an area
+vertices: random 20: the closest point of triangles without an area
+vertices: random 21: the closest point of triangles without an area
+vertices: random 30: which of several equally near elements is found
+vertices: random 39: which of several equally near elements is found
+vertices: random 3: which of several equally near elements is found
+vertices: random 4: the closest point of triangles without an area
+
+# Input
+clicks: drag a button in a scrolling frame: a ScrollingFrame keeps a finger that leaves it, and Studio began to scroll this one only then
+drags: a button, thrown: a swipe near the speed that makes one, by moves that Studio's frames did not space evenly
+drags: a short drag on a button: Studio's frames made the touch long enough for a long press
+drags: a throw on the frame alone: Studio's frames made the touch short enough for a tap in the world
+drags: two fingers, the second lifts first: Studio left out a frame between two moves
+carets: long right, clicks: the first click counts from some 3.5 units further right in text that is too long and aligned right; why is not known
+carets: cut, clicks: a click on cut text counts a place apart
+carets: cut, clicks after end: a click on cut text counts a place apart
+carets: cut, clicks after start: a click on cut text counts a place apart
+chats: flood, 100 signs: the half minute that lets another message through ended a moment before it in Studio and a moment after it here
+touches-tablet: across view: the simulated iPad is held with its other side up; here a screen wider than high counts as LandscapeLeft
+
+# Seats and the camera
+fades: in a vehicle, first person's view: Studio's own sit animation leans the head back, and that clip is not loaded here
+aboard: 15 the seat destroyed: the subject goes back to the Humanoid after SeatPart is cleared, not before Sit is
+aboard: 17 died in it: the same
+seats: the vehicle seat destroyed, client: the same
+seats: Sit off, sat, client: Studio sets the first character's camera subject twice
+seats: a jump: Studio's server sees the state go straight to Freefall; here it hears Jumping, as the client does
+seats: the weld out of the seat: Studio's server keeps SeatPart, which its client has cleared
+seats: the character stored: Studio's enters Seated and leaves it again as it comes back
+seats: the character stored, client: the client's copy hears Sit first
+seats: Health 0: the dead character's root rests a little further from the seat
+seats: Sit without the Seated state, client: the client's own copy still enters Seated in Studio
+seats: and with it again, client: the same
+localized: renamed: a label's text is looked up when it is first read or drawn, not when it is first shown
+localized: the service's tables: the same
+bumps: falls and rests: the box bounces five times before it rests, not six
+bumps3: touching, joined by RodConstraint: the rod pushes the two apart in the first frame in Studio
+bumps3: heard, joined by CylindricalConstraint: how the joint pushes two overlapping parts apart
+bumps3: heard, joined by PrismaticConstraint: the same
+bumps3: heard, joined by SpringConstraint: the same
+bumps4: R15, dead: how the limbs of the body lie
+bumps4: VelocityMotor holds: how far a loose part has fallen after half a second
+lands: R15 from 410.0: how deep the legs give way after a fall at 400 studs a second
+lands: R6 from 410.0: the same
+
+# Everyday members, errors and sounds
+sounds-client: play pause resume: positions are rounded to a tenth, and one falls on the other side
+sounds-client: speed 2: the same
+soundsb: in an odd place: the same
+soundsb: odd regions: a region that ends before it begins starts over another way
+soundsb: odd ids: a backslash in an id turns into a slash in Studio
+soundsf: in a tool and a character: a character has no TouchTransmitter in Studio until a script listens for touches
+soundsf: errors of methods: a method called on an object of another class fails with the text of what it looks up first
+soundsf-client: order of a new id: a sound's second id loads a frame sooner here
+slips: slip 176: requests fail for want of a fixture, not because the place forbids them
+slips: slip 239: Studio puts the script's place before "table overflow"
+slips: slip 255: Studio's clock was in a zone west of Greenwich, and here it is always Greenwich's
+turns: connection members: a connection's Connected can be written here
+shown: inlined: Studio inlines one function more, which moves its error levels by one
+chores: Debris: a part that is added for no time goes a frame later in Studio
+extras: HttpService: requests fail for want of a fixture, not because the place forbids them
+extras: RootPart: a part that gets the name HumanoidRootPart back is not the root again in Studio
+extras: binary strings: a string that is not UTF-8 cannot be the value of a property here
+extras: legacy names: source is listed for scripts here, and Studio keeps it from them
+extras: lune prefixes: the place before "table overflow", and setfenv on another function is let through
+aliases: BindToClose and game: Studio's first locked service is one of its own
+aliases: lower-case methods and events: Lighting.technology can be read here
+aliases: lower-case names and children: a method read twice is the same function here
+oddments: Players methods: Kick called on the Workspace is refused in Studio
+oddments: animation ids: here a file under rbxasset:// is never missing
+oddments: server cameras: the last new camera signals once more here
+oddments: services: VirtualUser goes by Instance in Studio, and game.CoreGui reads as nil
+views: client calls: what a client may ask of data stores, badges and memory stores in an unpublished place
+views: scroll clamps: a frame taken out of the interface has its last changes told in Studio
+screens: BillboardGui: Studio gives it its size without an Adornee
+screens: camera: a position in the last digit of 32 bits, and how often the camera moves in a while
+
+# The default player scripts, written anew
+ctrls: active: a private field of Roblox's own script is not there
+ctrls: click: the same, and a private method
+ctrls: jump written: Studio had cleared Jump while the controls held it down in the air
+simstates: turned on by the client: Studio does not make up for a jump that was asked for while jumping was off
+simstates: jump on the client: Freefall follows Jumping a frame later here
+avat4: two ids twice: the order in which an error lists three assets
+gscale: screen 1.25 auto 3: text that sizes itself in a scaled or padded interface settles at another size in Studio
+gscale: surface 0 auto 3: text that sizes itself in a scaled or padded interface settles at another size in Studio
+gscale: surface 0 autofull 1: text that sizes itself in a scaled or padded interface settles at another size in Studio
+gscale: surface 0 autopad 1: text that sizes itself in a scaled or padded interface settles at another size in Studio
+gscale: surface 0 text 1: text that sizes itself in a scaled or padded interface settles at another size in Studio
+costs: maps 103.38.2 k2: a turn in a tight place is judged another way; the cause is not known
+hills: held 6 24: a turn in a tight place is judged another way; the cause is not known
+hills: held 6 6: a turn in a tight place is judged another way; the cause is not known
+hills: held 7 18: a turn in a tight place is judged another way; the cause is not known
+hills: unseen 6 16: a turn in a tight place is judged another way; the cause is not known
+hills: unseen 9 13: a turn in a tight place is judged another way; the cause is not known
+errands: stairs 15: Studio turns once more on the way up the stairs, and leaves out a point before them; the cause is not known
+errands: town 13: Studio leaves out the points between two bends along a turned wall, as it does where one is off the mesh
+qorder: welded, loose: a new weld between loose parts lets every part of the assembly in again, behind the others

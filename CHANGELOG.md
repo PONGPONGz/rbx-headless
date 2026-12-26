@@ -2,14 +2,9 @@
 
 ## Unreleased
 
-- Simulate mouse and touch input with `headless.tap`, `headless.pointer`, `headless.scroll` and the MCP tool `simulate_pointer`. Button taps check capture order and visibility. Screen camera coordinates now account for the GUI inset.
-
-- Filter Roblox and GitHub credentials from child processes and add an optional PowerShell 7 launcher for the CLI.
-- Remove the upstream update check and installation workflow from the agent skill. Existing copies need manual replacement.
-- Run client sprite code headless: `EncodingService` base64 and Zstd decompression, and `EditableImage` pixel buffers.
-- Capture a client's view with `--capture-player`, drawn through its perspective camera with decals, tiled textures and `BillboardGui` sprites. Save a single PNG with `--capture image`.
-- Make `Attachment` positions follow their part, and keep the `EditableImage` behind a stored `Content`.
-- Simulate `InputAction:GetState()` and its events for keys pressed with `headless.key`, and add the `GuiService` menu events.
+- Sync with upstream `Intelfy-Co/rbx-headless` (`9eca581`), replacing fork-specific rendering, layout, encoding and pointer prototypes with upstream's Studio-verified implementations.
+- Keep the fork's hardening: no upstream update checks or auto-install instructions in the agent skill, and Roblox/GitHub credential filtering across all child processes.
+- Restrict `studioMesh` paths in `src/scene.rs` to normal relative components inside Studio's content directory.
 
 ## 0.6.1 · Navigation
 

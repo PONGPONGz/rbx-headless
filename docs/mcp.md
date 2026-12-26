@@ -61,7 +61,6 @@ Call the following tools in order, substituting the ID returned by `start_server
 | `start_server` | `{"players":2,"seed":7}` |
 | `execute_luau` | `{"session":"server-1","code":"local f=Instance.new('RemoteFunction') f.Name='Quote' f.Parent=game:GetService('ReplicatedStorage') f.OnServerInvoke=function(p,n) return p.UserId*n end"}` |
 | `simulate_action` | `{"session":"server-1","userId":2,"path":"ReplicatedStorage.Quote","args":[12]}` |
-| `simulate_pointer` | `{"session":"server-1","userId":2,"action":"tap","x":120,"y":98,"device":"touch"}` |
 | `snapshot_state` | `{"session":"server-1","name":"clean"}` |
 | `configure_datastore` | `{"session":"server-1","outage":10,"latencyMs":250}` |
 | `execute_luau` | `{"session":"server-1","code":"local db=game:GetService('DataStoreService'):GetDataStore('Shop') return pcall(db.SetAsync,db,'key',1)"}` |
@@ -79,16 +78,17 @@ Expect the first remote call to return 24. The attempted save returns false and 
 | `start_server` | Optional `players` and `seed`, both default to 1. With `play:true`, also accepts `seconds` and `serverOnly`. Pins a fresh place build. |
 | `play_session` | Fresh zero-player session. Accepts `players`, `seconds` and `serverOnly`. |
 | `list_servers` | Returns the active session IDs. |
-| `stop_server` | Discards the worker and snapshots. To test shutdown handlers first run `headless.close()` and advance time. |
+| `stop_server` | Discards the worker and snapshots. To test shutdown handlers first run `headless.close()`, which waits for them to return. |
 | `spawn_player` | Positive integer `userId` and optional `name`. |
 | `disconnect_player` | `userId` to disconnect. |
 | `execute_luau` | `code` and optional `userId` to run as a client. Use `_G` or a ModuleScript to persist values between calls. Return a JSON-compatible value. |
 | `inspect_instance` | Dot or slash `path` under game, optional `properties` string array, optional client `userId`. |
 | `simulate_action` | `userId`, replicated remote `path` and optional `args` array. Fires an event or invokes a function. |
-| `simulate_pointer` | `userId`, `action` (`down`, `move`, `up`, `tap` or `scroll`) and capture pixels `x`, `y`. For `tap`, a client button `path` can replace both coordinates. Set `device` to `mouse` (default) or `touch`. Only `scroll` takes a signed `amount` and requires mouse. Coordinates and amounts must be between −1 billion and 1 billion inclusive. See [pointer input](guide.md#pointer-input). |
 | `advance_time` | `seconds` of virtual time. Background tasks stay paused between commands. |
 | `configure_datastore` | Optional `errorRate`, `latencyMs`, `outage`, `budget`. See [fault testing](guide.md#datastore-fault-testing). |
 | `set_capture` | `mode` is `off`, `replay` or `render`. [Record a session](#record-a-session). |
+| `take_screenshot` | Draws what a player sees, the world with their interface over it, and returns it as a PNG image. Optional `userId`, `scale`, `world`, which is false for the interface alone, `interface`, which is false for the world alone, `core`, which is false to leave out Roblox's own interface, and `path`, a file name in the directory given with `mcp --screenshots DIR`. [What is drawn](guide.md#screenshots). |
+| `record_sound` | Advances virtual time by `seconds`, 0.1 to 60, and records what a player hears meanwhile. Returns its `loudness` in dB, 0 being the loudest and -120 silence, and `perSecond`, the same for each second. Optional `userId`, `audio`, which when true returns the sound as a WAV file, and `path`, a file name in the directory given with `mcp --recordings DIR`. [What is heard](guide.md#sound). |
 | `get_errors` | Up to 32 recent failed simulation actions. |
 | `snapshot_state` | A new snapshot `name`. |
 | `restore_state` | Existing snapshot `name`. Replays that branch. |
