@@ -26,11 +26,34 @@ class LauncherTests(unittest.TestCase):
         keys = (
             "ROBLOX_OPENCLOUD_KEY",
             "ROBLOX_PUBLISH_KEY",
+            "ROBLOSECURITY",
             "GH_TOKEN",
             "GITHUB_TOKEN",
             "GH_ENTERPRISE_TOKEN",
             "GITHUB_ENTERPRISE_TOKEN",
+            "AWS_ACCESS_KEY_ID",
+            "AWS_SECRET_ACCESS_KEY",
+            "AWS_SESSION_TOKEN",
+            "GOOGLE_APPLICATION_CREDENTIALS",
+            "SSH_AUTH_SOCK",
+            "DOCKER_AUTH_CONFIG",
+            "KUBECONFIG",
+            "DATABASE_URL",
+            "REDIS_URL",
         )
+        pattern_keys = (
+            "OPENAI_API_KEY",
+            "CUSTOM_GITHUB_TOKEN",
+            "MY_DB_PASSWORD",
+            "SERVICE_KEY",
+            "APP_COOKIE",
+        )
+        all_removed = keys + pattern_keys
+        keep = {
+            "RBX_TEST_SETTING": "keep",
+            "GITHUB_ACTIONS": "true",
+            "SESSIONNAME": "Console",
+        }
         self.assertCountEqual(
             keys, (ROOT / "src/credential-env.txt").read_text().splitlines()
         )
@@ -41,14 +64,16 @@ class LauncherTests(unittest.TestCase):
             (cwd / "src").mkdir()
             (cwd / "src/credential-env.txt").touch()
             env = dict(os.environ, PATH=tmp + os.pathsep + os.environ["PATH"])
-            env.update(dict.fromkeys(keys, "dummy"))
-            env["RBX_TEST_SETTING"] = "keep"
+            env.update(dict.fromkeys(all_removed, "dummy"))
+            env.update(keep)
             if os.name == "nt":
                 shutil.copyfile(os.environ["ComSpec"], cwd / "rbx-headless.exe")
                 (cwd / "probe.cmd").write_text(
                     "@echo off\n"
-                    + "".join(f"if defined {key} exit /b 1\n" for key in keys)
-                    + 'if not "%RBX_TEST_SETTING%"=="keep" exit /b 2\n'
+                    + "".join(f"if defined {key} exit /b 1\n" for key in all_removed)
+                    + "".join(
+                        f'if not "%{k}%"=="{v}" exit /b 2\n' for k, v in keep.items()
+                    )
                     + 'if not "%~1"=="two words" exit /b 3\nexit /b 37\n'
                 )
                 args = ["/d", "/c", "probe.cmd"]
@@ -56,8 +81,12 @@ class LauncherTests(unittest.TestCase):
                 probe = cwd / "rbx-headless"
                 probe.write_text(
                     "#!/bin/sh\n"
-                    + "".join(f'test -z "${{{key}+x}}" || exit 1\n' for key in keys)
-                    + 'test "$RBX_TEST_SETTING" = keep || exit 2\n'
+                    + "".join(
+                        f'test -z "${{{key}+x}}" || exit 1\n' for key in all_removed
+                    )
+                    + "".join(
+                        f'test "${k}" = "{v}" || exit 2\n' for k, v in keep.items()
+                    )
                     + 'test "$1" = "two words" || exit 3\nexit 37\n'
                 )
                 probe.chmod(0o700)

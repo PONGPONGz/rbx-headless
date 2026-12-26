@@ -29763,8 +29763,10 @@ fn rojo_gets_project_settings_without_credentials() {
         &rojo,
         r#"#!/bin/sh
 test "$RBX_TEST_SETTING" = keep || exit 1
+test "$GITHUB_ACTIONS" = true || exit 1
 test -z "${ROBLOX_OPENCLOUD_KEY+x}${GH_TOKEN+x}${GITHUB_TOKEN+x}" || exit 2
 test -z "${ROBLOX_PUBLISH_KEY+x}${GH_ENTERPRISE_TOKEN+x}${GITHUB_ENTERPRISE_TOKEN+x}" || exit 2
+test -z "${ROBLOSECURITY+x}${AWS_SECRET_ACCESS_KEY+x}${OPENAI_API_KEY+x}${CUSTOM_GITHUB_TOKEN+x}${MY_DB_PASSWORD+x}" || exit 2
 echo clean > checked
 exit 3
 "#,
@@ -29776,8 +29778,14 @@ exit 3
         .current_dir(dir.path())
         .env("PATH", dir.path())
         .env("RBX_TEST_SETTING", "keep")
+        .env("GITHUB_ACTIONS", "true")
         .env("ROBLOX_OPENCLOUD_KEY", "dummy")
         .env("ROBLOX_PUBLISH_KEY", "dummy")
+        .env("ROBLOSECURITY", "dummy")
+        .env("AWS_SECRET_ACCESS_KEY", "dummy")
+        .env("OPENAI_API_KEY", "dummy")
+        .env("CUSTOM_GITHUB_TOKEN", "dummy")
+        .env("MY_DB_PASSWORD", "dummy")
         .env("GH_ENTERPRISE_TOKEN", "dummy")
         .env("GITHUB_ENTERPRISE_TOKEN", "dummy")
         .env("GH_TOKEN", "dummy")

@@ -10,10 +10,70 @@ use std::{
 use wait_timeout::ChildExt;
 
 // Keep tool discovery and platform settings without forwarding publishing credentials.
+fn is_credential_env(name: &str) -> bool {
+    if include_str!("credential-env.txt")
+        .lines()
+        .any(|entry| !entry.is_empty() && entry.eq_ignore_ascii_case(name))
+    {
+        return true;
+    }
+    let upper = name.to_ascii_uppercase();
+    let parts: Vec<&str> = upper.split('_').collect();
+    if parts.iter().any(|part| {
+        matches!(
+            *part,
+            "TOKEN"
+                | "SECRET"
+                | "SECRETS"
+                | "PASSWORD"
+                | "PASSWD"
+                | "CREDENTIAL"
+                | "CREDENTIALS"
+                | "COOKIE"
+                | "COOKIES"
+                | "ROBLOSECURITY"
+                | "APIKEY"
+                | "AUTHKEY"
+                | "PRIVATEKEY"
+                | "ACCESSKEY"
+                | "SECRETKEY"
+                | "CLIENTSECRET"
+                | "AUTHTOKEN"
+        )
+    }) {
+        return true;
+    }
+    parts.windows(2).any(|pair| {
+        pair[1] == "KEY"
+            && matches!(
+                pair[0],
+                "API"
+                    | "ACCESS"
+                    | "SECRET"
+                    | "PRIVATE"
+                    | "SIGNING"
+                    | "AUTH"
+                    | "PUBLISH"
+                    | "OPENCLOUD"
+                    | "CLIENT"
+                    | "ENCRYPTION"
+                    | "MASTER"
+                    | "APP"
+                    | "BOT"
+                    | "SERVICE"
+            )
+    })
+}
+
 pub fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
     let mut child = Command::new(program);
     for name in include_str!("credential-env.txt").lines() {
         child.env_remove(name);
+    }
+    for (key, _) in env::vars_os() {
+        if is_credential_env(&key.to_string_lossy()) {
+            child.env_remove(&key);
+        }
     }
     child
 }
@@ -90,4 +150,69 @@ pub fn execute(command: &mut Command, timeout: Duration) -> Result<String> {
     };
     ensure!(status.success(), "{status}\n{log}");
     Ok(log)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_credential_env;
+
+    #[test]
+    fn credential_env_matches_exact_and_pattern_names() {
+        for exact in include_str!("credential-env.txt").lines() {
+            assert!(is_credential_env(exact), "expected {exact} to match");
+            assert!(
+                is_credential_env(&exact.to_ascii_lowercase()),
+                "expected lowercase {exact} to match"
+            );
+        }
+        for name in [
+            "OPENAI_API_KEY",
+            "ANTHROPIC_API_KEY",
+            "GEMINI_API_KEY",
+            "MESHY_API_KEY",
+            "ROBLOX_TEST_API_KEY",
+            "BEINSECT_GITHUB_TOKEN",
+            "CARGO_REGISTRY_TOKEN",
+            "NPM_TOKEN",
+            "MY_DB_PASSWORD",
+            "APP_COOKIE",
+            "CLIENT_SECRET",
+            "SIGNING_KEY",
+            "PRIVATE_KEY",
+            "CUSTOM_PASSWD",
+            "SERVICE_KEY",
+        ] {
+            assert!(is_credential_env(name), "expected {name} to match");
+        }
+    }
+
+    #[test]
+    fn credential_env_preserves_legitimate_variables() {
+        for name in [
+            "PATH",
+            "HOME",
+            "USERPROFILE",
+            "LOCALAPPDATA",
+            "WINDIR",
+            "TEMP",
+            "TMP",
+            "SESSIONNAME",
+            "XDG_SESSION_TYPE",
+            "RBX_TEST_SETTING",
+            "RBX_HEADLESS_FONTS",
+            "RBX_PLAY_REPORT",
+            "RBX_SESSION_TIME",
+            "GITHUB_ACTIONS",
+            "GITHUB_WORKSPACE",
+            "GITHUB_PATH",
+            "GITHUB_REF",
+            "GITHUB_SHA",
+            "CARGO_HOME",
+            "RUST_BACKTRACE",
+            "KEYBOARD_LAYOUT",
+            "PUBLIC_KEY_HINT",
+        ] {
+            assert!(!is_credential_env(name), "expected {name} to be preserved");
+        }
+    }
 }
