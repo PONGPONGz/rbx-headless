@@ -1,6 +1,7 @@
-"""Exercise the PowerShell launcher with a local CLI stand-in."""
+"""Exercise the PowerShell launcher and credential-scrubbing policy parity."""
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -20,26 +21,65 @@ class ChildProcessTests(unittest.TestCase):
         self.assertEqual(constructors, ["src/supervisor.rs"])
 
 
+class CredentialPolicyTests(unittest.TestCase):
+    def test_launcher_exact_list_matches_credential_env_txt(self):
+        expected = [
+            line.strip()
+            for line in (ROOT / "src/credential-env.txt")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip()
+        ]
+        script = (ROOT / "run-local.ps1").read_text(encoding="utf-8")
+        exact_block = re.search(r"\$exact\s*=.*?\@\(\s*(.*?)\s*\)", script, re.DOTALL)
+        self.assertIsNotNone(exact_block, "missing $exact array in run-local.ps1")
+        assert exact_block is not None
+        actual = re.findall(r"'([^']+)'", exact_block.group(1))
+        self.assertCountEqual(actual, expected)
+
+    def test_launcher_pattern_matches_supervisor_rules(self):
+        supervisor = (ROOT / "src/supervisor.rs").read_text(encoding="utf-8")
+        fn_match = re.search(
+            r"fn is_credential_env\(name: &str\) -> bool \{(.*?)\n\}",
+            supervisor,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(fn_match, "missing is_credential_env in src/supervisor.rs")
+        assert fn_match is not None
+        fn_body = fn_match.group(1)
+
+        seg_match = re.search(r"matches!\(\s*\*part,(.*?)\)", fn_body, re.DOTALL)
+        key_match = re.search(r"matches!\(\s*pair\[0\],(.*?)\)", fn_body, re.DOTALL)
+        self.assertIsNotNone(seg_match)
+        self.assertIsNotNone(key_match)
+        assert seg_match is not None and key_match is not None
+        rust_segments = re.findall(r'"([A-Z]+)"', seg_match.group(1))
+        rust_key_prefixes = re.findall(r'"([A-Z]+)"', key_match.group(1))
+
+        script = (ROOT / "run-local.ps1").read_text(encoding="utf-8")
+        pat_match = re.search(r"\$pattern\s*=\s*'([^']+)'", script)
+        self.assertIsNotNone(pat_match, "missing $pattern in run-local.ps1")
+        assert pat_match is not None
+        pattern = pat_match.group(1)
+        expected_pattern = (
+            "(?i)(?:^|_)(?:"
+            + "|".join(rust_segments)
+            + "|(?:"
+            + "|".join(rust_key_prefixes)
+            + ")_KEY)(?:_|$)"
+        )
+        self.assertEqual(pattern, expected_pattern)
+
+
 @unittest.skipUnless(shutil.which("pwsh"), "requires PowerShell 7")
 class LauncherTests(unittest.TestCase):
     def test_environment_arguments_and_exit_code(self):
-        keys = (
-            "ROBLOX_OPENCLOUD_KEY",
-            "ROBLOX_PUBLISH_KEY",
-            "ROBLOSECURITY",
-            "GH_TOKEN",
-            "GITHUB_TOKEN",
-            "GH_ENTERPRISE_TOKEN",
-            "GITHUB_ENTERPRISE_TOKEN",
-            "AWS_ACCESS_KEY_ID",
-            "AWS_SECRET_ACCESS_KEY",
-            "AWS_SESSION_TOKEN",
-            "GOOGLE_APPLICATION_CREDENTIALS",
-            "SSH_AUTH_SOCK",
-            "DOCKER_AUTH_CONFIG",
-            "KUBECONFIG",
-            "DATABASE_URL",
-            "REDIS_URL",
+        keys = tuple(
+            line.strip()
+            for line in (ROOT / "src/credential-env.txt")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if line.strip()
         )
         pattern_keys = (
             "OPENAI_API_KEY",
@@ -47,6 +87,8 @@ class LauncherTests(unittest.TestCase):
             "MY_DB_PASSWORD",
             "SERVICE_KEY",
             "APP_COOKIE",
+            "anthropic_api_key",
+            "custom_auth_token",
         )
         all_removed = keys + pattern_keys
         keep = {
@@ -54,9 +96,6 @@ class LauncherTests(unittest.TestCase):
             "GITHUB_ACTIONS": "true",
             "SESSIONNAME": "Console",
         }
-        self.assertCountEqual(
-            keys, (ROOT / "src/credential-env.txt").read_text().splitlines()
-        )
         with tempfile.TemporaryDirectory() as tmp:
             cwd = Path(tmp)
             launcher = cwd / "run-local.ps1"

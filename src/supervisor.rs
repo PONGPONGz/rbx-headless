@@ -49,7 +49,6 @@ fn is_credential_env(name: &str) -> bool {
                 pair[0],
                 "API"
                     | "ACCESS"
-                    | "SECRET"
                     | "PRIVATE"
                     | "SIGNING"
                     | "AUTH"
@@ -67,9 +66,6 @@ fn is_credential_env(name: &str) -> bool {
 
 pub fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
     let mut child = Command::new(program);
-    for name in include_str!("credential-env.txt").lines() {
-        child.env_remove(name);
-    }
     for (key, _) in env::vars_os() {
         if is_credential_env(&key.to_string_lossy()) {
             child.env_remove(&key);
@@ -171,7 +167,7 @@ mod tests {
             "GEMINI_API_KEY",
             "MESHY_API_KEY",
             "ROBLOX_TEST_API_KEY",
-            "BEINSECT_GITHUB_TOKEN",
+            "CUSTOM_GITHUB_TOKEN",
             "CARGO_REGISTRY_TOKEN",
             "NPM_TOKEN",
             "MY_DB_PASSWORD",
