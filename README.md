@@ -24,7 +24,7 @@ A successful smoke test ends with `1/1 passed`. The binary embeds Luau and the [
 
 ### Credentials
 
-The CLI removes the six [listed Roblox and GitHub variables](src/credential-env.txt) from workers, Rojo, Studio, FFmpeg and capture helpers. Other variables remain available for tool discovery and project settings.
+The CLI removes the [listed credential variables](src/credential-env.txt) as well as pattern-matched secret, token, password, credential, cookie, and key variables (such as `*_API_KEY`, `*_TOKEN`, `*_PASSWORD`, `*_SECRET`) from workers, Rojo, Studio, FFmpeg and capture helpers. Other variables remain available for tool discovery and project settings.
 
 To exclude those variables from the CLI itself, run the optional PowerShell 7 launcher from a trusted checkout with the CLI installed on PATH. You can call the script by absolute path from your game directory.
 
@@ -33,6 +33,8 @@ To exclude those variables from the CLI itself, run the optional PowerShell 7 la
 ```
 
 This leaves your shell unchanged. Other secrets, files and signed-in sessions remain accessible to native programs. Only run trusted code.
+
+On `main`, CI also runs `cargo audit` against `Cargo.lock` and emits warnings for High, Critical, or unrated advisories.
 
 ### Play a saved place
 
