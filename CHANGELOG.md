@@ -3,7 +3,8 @@
 ## Unreleased
 
 - Sync with upstream `Intelfy-Co/rbx-headless` (`9eca581`), replacing fork-specific rendering, layout, encoding and pointer prototypes with upstream's Studio-verified implementations.
-- Keep the fork's hardening: no upstream update checks or auto-install instructions in the agent skill, and Roblox/GitHub credential filtering across all child processes.
+- Keep the fork's hardening: no upstream update checks or auto-install instructions in the agent skill, and broadened credential environment-variable filtering across all child processes and `run-local.ps1`.
+- Add a `main`-branch `cargo audit` CI job (`.github/scripts/audit.py`) that emits GitHub Actions warnings for High, Critical, or unrated vulnerabilities while passing with warnings.
 - Restrict `studioMesh` paths in `src/scene.rs` to normal relative components inside Studio's content directory.
 
 ## 0.6.1 · Navigation
